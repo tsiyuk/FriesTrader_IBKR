@@ -1,0 +1,26 @@
+{
+  "watchlists": [
+    {
+      "list_id": "local:FriesTrader",
+      "display_name": "FriesTrader",
+      "description": "Default liquid US mid/large-cap equity universe fallback when the active broker does not expose native watchlists or needs a local mirror.",
+      "symbols": [
+        "AAPL",
+        "MSFT",
+        "NVDA",
+        "AMD",
+        "GOOGL",
+        "AMZN",
+        "META",
+        "AVGO",
+        "CRM",
+        "LLY",
+        "UNH",
+        "JPM",
+        "GS",
+        "XOM",
+        "CAT"
+      ]
+    }
+  ]
+}

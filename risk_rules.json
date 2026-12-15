@@ -1,20 +1,35 @@
 {
   "_comment": "These are hard numeric limits. Claude's reasoning/thesis step may NEVER override these values. Any proposed trade that violates a rule here must be rejected before it reaches review_equity_order, with no exceptions regardless of how strong the thesis sounds.",
 
-  "account_number": "YOUR_ACCOUNT_NUMBER_HERE",
+  "account_number": "AUTO",
+
+  "broker": {
+    "provider": "moomoo",
+    "environment": "paper",
+    "security_firm": "FUTUSG",
+    "market": "US",
+    "currency": "USD",
+    "fractional_shares_enabled": false,
+    "default_order_type": "market",
+    "limit_collar_bps": 30,
+    "use_local_watchlist_fallback": true,
+    "use_data_provider_fallback": true,
+    "note": "provider selects a registered BrokerAdapter (moomoo, mock, or future adapters such as ibkr, webull, longbridge, alpaca). environment must be 'paper' or 'live' and match FRIESTRADER_ENV if set."
+  },
 
   "execution": {
     "mode": "dry_run",
-    "note": "mode must be manually changed from 'dry_run' to 'live' by the human. Claude must never change this value itself, and must refuse to place live orders while mode is 'dry_run'.",
+    "note": "mode must be manually changed from 'dry_run' to 'live' by the human. Claude must never change this value itself, and must refuse to place orders while mode is 'dry_run'. Note that order transmission additionally checks broker.environment and FRIESTRADER_ALLOW_PAPER_ORDERS / FRIESTRADER_ALLOW_LIVE_ORDERS.",
     "dry_run_min_cycles_before_live": 10
   },
 
   "universe": {
-    "watchlist_name": "YOUR_WATCHLIST_NAME_HERE",
+    "watchlist_name": "FriesTrader",
+    "fallback_file": "universe.json",
     "watchlist_max_candidates": 25,
-    "supplementary_scan_id": "YOUR_SCAN_ID_HERE",
+    "supplementary_scan_id": "default_movers",
     "supplementary_scan_max_candidates": 5,
-    "supplementary_scan_note": "Robinhood scan -- define whatever screening conditions you like (relative volume, market cap, RSI, etc.) via the Robinhood MCP's create_scan tool, then paste its scan_id here. Additive to watchlist_max_candidates, not shared with it -- the watchlist's own slots are never crowded out by scan results.",
+    "supplementary_scan_note": "Broker market scan (via MCP run_scan — e.g. Moomoo OpenD get_stock_filter sorted by relative volume within price/market-cap bands, or local fallback). Additive to watchlist_max_candidates, not shared with it -- the watchlist's own slots are never crowded out by scan results.",
 
     "min_avg_daily_volume": 1000000,
     "min_market_cap_usd": 2000000000,
@@ -88,10 +103,10 @@
   },
 
   "wash_sale_avoidance": {
-    "enabled": true,
-    "note": "Toggle only -- set enabled to false to turn this guard off entirely; no other change needed. IRS wash-sale rule applies per taxpayer across ALL accounts, not per account, so this checks linked_accounts, not just account_number. Blocks BUYS only (new entries and top-ups) -- never blocks a stop_loss/take_profit/exit_existing sell, since risk management must never bend to a tax outcome; those sells are instead logged with a wash-sale flag if one applies, for the human's own tax tracking. This cannot prevent a wash sale caused by a purchase made LATER in another linked account after an agentic-account sell -- those accounts are outside this pipeline's control; only the human can avoid that side.",
+    "enabled": false,
+    "note": "Toggle only -- defaults to false for non-US / Singapore accounts (no IRS wash-sale rule). US taxpayers must set enabled to true and list every personal/linked account in linked_accounts. IRS wash-sale rule applies per taxpayer across ALL accounts, not per account. Blocks BUYS only (new entries and top-ups) -- never blocks a stop_loss/take_profit/exit_existing sell, since risk management must never bend to a tax outcome; those sells are instead logged with a wash-sale flag if one applies, for the human's own tax tracking.",
     "lookback_window_days": 30,
-    "linked_accounts": ["YOUR_ACCOUNT_NUMBER_HERE", "YOUR_OTHER_ACCOUNT_NUMBER_HERE"]
+    "linked_accounts": ["AUTO"]
   },
 
   "entry_price_gap": {

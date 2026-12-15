@@ -1,0 +1,5 @@
+{
+  "name": "friestrader-phase-a",
+  "description": "Read-only Phase A FriesTrader MCP server plugin (13 screening/research tools only)",
+  "disabled": true
+}

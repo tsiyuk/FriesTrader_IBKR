@@ -1,0 +1,23 @@
+{
+  "mcpServers": {
+    "friestrader": {
+      "command": "/path/to/FriesTrader_IBKR/.venv/bin/friestrader-mcp",
+      "args": [
+        "--phase",
+        "b",
+        "--repo-root",
+        "/path/to/FriesTrader_IBKR"
+      ],
+      "env": {
+        "FRIESTRADER_BROKER": "moomoo",
+        "FRIESTRADER_ENV": "paper",
+        "FRIESTRADER_READ_ONLY": "false",
+        "FRIESTRADER_ALLOW_PAPER_ORDERS": "false",
+        "FRIESTRADER_ALLOW_LIVE_ORDERS": "false",
+        "MOOMOO_HOST": "127.0.0.1",
+        "MOOMOO_PORT": "11111",
+        "MOOMOO_SECURITY_FIRM": "FUTUSG"
+      }
+    }
+  }
+}

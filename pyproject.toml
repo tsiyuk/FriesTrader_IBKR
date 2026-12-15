@@ -1,0 +1,47 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "friestrader"
+version = "0.1.0"
+description = "Broker-agnostic MCP trading server for FriesTrader (Moomoo SG paper-first, multi-broker pluggable)"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.11"
+dependencies = [
+  "mcp>=1.2.0",
+  "tzdata>=2024.1; sys_platform == 'win32'",
+]
+
+[project.optional-dependencies]
+moomoo = [
+  "moomoo-api>=9.0",
+  "pandas>=2.0",
+]
+data = [
+  "yfinance>=0.2.50",
+]
+all = [
+  "moomoo-api>=9.0",
+  "pandas>=2.0",
+  "yfinance>=0.2.50",
+]
+dev = [
+  "pytest>=8.0",
+]
+
+[project.scripts]
+friestrader-mcp = "friestrader.mcp_server:main"
+friestrader-smoke = "friestrader.smoke_test:main"
+friestrader-agy-setup = "friestrader.agy_setup:main"
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

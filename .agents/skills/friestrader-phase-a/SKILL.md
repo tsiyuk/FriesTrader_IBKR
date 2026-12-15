@@ -1,0 +1,31 @@
+---
+name: friestrader-phase-a
+description: >-
+  Run FriesTrader Phase A daily equity screening and thesis generation against
+  the active MCP broker without placing or reviewing orders. Use when executing
+  PHASE_A_TASK.md or a scheduled Phase A screening task.
+---
+
+# FriesTrader Phase A (Screen & Thesis Only)
+
+Performs **only Steps 1–3** of [PHASE_A_TASK.md](../../../PHASE_A_TASK.md).
+
+## Hard Stop
+
+- **NEVER** call `review_equity_order`, `place_equity_order`, or `cancel_equity_order`.
+- **NEVER** read or rely on `execution.mode` to place trades or modify `risk_rules.json` / `trade_log.jsonl`.
+
+## Procedure
+
+1. **Get real `America/Chicago` date and time** via shell (works on Windows, macOS, and Linux):
+   - `.venv/bin/python -m friestrader.clock` (or `.venv\Scripts\python.exe -m friestrader.clock` on Windows / `python3 -m friestrader.clock`).
+   - Use its `date` (`YYYY-MM-DD`) and `timestamp` (`HH:mm:ss`) on every JSONL line written.
+2. **Confirm broker state:** Call `broker_health` via MCP and verify the active `broker` and `environment` (`paper` vs `live`).
+3. **Read rules fresh:** Read [risk_rules.json](../../../risk_rules.json) fresh from disk (do not cache across runs).
+4. **Execute Steps 1–3 of `PHASE_A_TASK.md` in full:**
+   - **Step 1 (Universe):** Pull `universe.watchlist_name` via `get_watchlists` + `get_watchlist_items` (automatically falls back to [universe.json](../../../universe.json) if configured), merge additive `run_scan`, always include open positions from `get_equity_positions`, pull `get_equity_fundamentals`, `get_equity_quotes`, and ~300 calendar days of `get_equity_historicals`, and apply every universe filter mechanically.
+   - **Step 2 (Signals):** Check 60-calendar-day move, volume spike, and 52-week extreme distance against `signal_thresholds`; cap searches at `cadence.news_search_budget_per_cycle` by magnitude score; always research held positions separately (pulling each held symbol's immediately prior thesis first) plus check litigation and governance history.
+   - **Step 3 (Thesis):** Rate `conviction` (`high`/`medium`/`low`) strictly per rubric, include `get_earnings_results` EPS comparison, `risk_flags`, `pct_below_52wk_high` (for `long`), `sources`, and `new_fact_date` when required by `early_exit_guard`.
+5. **Overwrite `pending_proposals.jsonl`:** Write all `screened`, `thesis`, and the 5 ordered `summary` bucket lines (`rejected`, `no_signal`, `avoid`, `long`, `exit_existing`). Verify every line parses as valid JSON.
+6. **Commit/push (only when configured in a git automation repo):**
+   - `git add pending_proposals.jsonl && git commit -m "Phase A run <date> <timestamp>"` (do not run checkout/reset/force-push).

@@ -1,0 +1,40 @@
+---
+name: friestrader-phase-b
+description: >-
+  Run FriesTrader Phase B post-open re-verification, deterministic risk
+  enforcement via scripts/*.py, safety-gated order review/execution, and audit
+  logging. Use when executing PHASE_B_TASK.md or a scheduled Phase B run.
+---
+
+# FriesTrader Phase B (Risk Enforcement & Gated Execution)
+
+Performs **Steps 0 and 4–9** of [PHASE_B_TASK.md](../../../PHASE_B_TASK.md).
+
+## Hard Rules
+
+- **NEVER** modify `execution.mode`, `broker.environment`, or any threshold in [risk_rules.json](../../../risk_rules.json).
+- **NEVER** hand-compute stop-loss, take-profit, conviction trim, entry gate, drawdown, rank, or sizing math — run `scripts/*.py` and read JSON stdout verbatim.
+- **NEVER** call `place_equity_order` unless the live-order gate in `PHASE_B_TASK.md` Step 6/8 is open AND `SafetyGuard` permits transmission.
+
+## Procedure
+
+1. **Get real `America/Chicago` date, weekday, and time:**
+   - Run `.venv/bin/python -m friestrader.clock` (or `.venv\Scripts\python.exe -m friestrader.clock` on Windows / `python3 -m friestrader.clock`).
+   - Record `date`, `timestamp` (`HH:mm:ss`), and `is_monday` (for Step 7's weekend-gap search).
+2. **Confirm broker state & load fresh files (Step 0):**
+   - Call `broker_health` first via MCP.
+   - Read [risk_rules.json](../../../risk_rules.json), `pending_proposals.jsonl`, and `trade_log.jsonl` fresh from disk.
+   - Enforce `proposal_date` idempotency and compute distinct `cycle_summary` `dry_run` date count.
+3. **Classify & enforce sell-side risk (Steps 4–6):**
+   - Snapshot `get_equity_positions`, run `early_exit_guard` on `exit_existing`, run `stop_loss.py`, `take_profit.py`, and `conviction_trim.py`.
+   - Execute any triggered sells in Step 6 priority order via `review_equity_order` -> live-order gate -> `place_equity_order` (with deterministic `uuid5` `ref_id`) -> `get_equity_orders` confirmation.
+   - Re-pull `get_portfolio` and `get_equity_positions` after Step 6 sells.
+4. **Enforce buy-side gate, ranking, sizing & execution (Steps 7–8):**
+   - Run Monday weekend-gap news check if `is_monday` is true.
+   - Run `entry_gate.py` per candidate and `pnl_pct.py` for daily/weekly drawdown halt checks.
+   - Pipe candidates through `rank_candidates.py | position_sizing.py` verbatim.
+   - Execute approved buys via `review_equity_order` -> live-order gate -> `place_equity_order` -> `get_equity_orders`. Handle `INSUFFICIENT_FOR_WHOLE_SHARE` alerts verbatim as rejected (`"placed": false`).
+5. **Log & verify (Step 9):**
+   - Append all stage entries and one final `cycle_summary` line to `trade_log.jsonl`.
+   - Regenerate `trade_log_recent.md` summarizing only what actually occurred this cycle.
+   - If git automation is enabled: `git add trade_log.jsonl trade_log_recent.md && git commit -m "Phase B run <date> <timestamp>"`.

@@ -1,0 +1,5 @@
+{
+  "name": "friestrader-phase-b",
+  "description": "Gated Phase B FriesTrader MCP server plugin (16 tools; requires explicit order opt-in)",
+  "disabled": true
+}

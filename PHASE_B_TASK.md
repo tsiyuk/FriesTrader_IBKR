@@ -17,15 +17,17 @@ Do not add, remove, or loosen any gate condition on your own judgment.
 ## Step 0 — Load state (do this first, every run)
 
 1. Read `risk_rules.json` **fresh** — never cache across runs. Use its
-   `account_number`, not a hardcoded value.
-2. Determine today's day of week mechanically (e.g.
+   `account_number` and `broker` config, not hardcoded values.
+2. Call `broker_health` first to confirm connectivity, active `broker`
+   provider, `environment` (`paper` vs `live`), and `read_only` status.
+3. Determine today's day of week mechanically (e.g.
    `TZ='America/Chicago' date +'%A'`) — don't infer it from the date
    string. Needed for Step 7's weekend-gap check.
-3. Read `pending_proposals.jsonl` (overwritten each Phase A run, holds only
+4. Read `pending_proposals.jsonl` (overwritten each Phase A run, holds only
    the latest run — use its `"stage": "thesis"` entries directly as
    today's candidates). If missing or empty, log a `cycle_summary` noting
    nothing to process and stop — don't error.
-4. Read `trade_log.jsonl` (if present):
+5. Read `trade_log.jsonl` (if present):
    - **Idempotency — key off the proposal's own `date`, not today's.**
      Skip a candidate if `trade_log.jsonl` already has a `risk_check`/
      `order` entry for that symbol with a matching `proposal_date` (not
@@ -632,6 +634,14 @@ gate conditions, the same fill-confirmation and logging shape) — with
 one difference: the pre-trade estimate logged alongside each order is
 `quote_ask`/`quantity` here (a buy fills near the ask), not the
 `quote_bid` used for sells.
+
+When `broker.fractional_shares_enabled` is `false` (for example, Moomoo
+OpenD whole-share execution), `review_equity_order` floors
+`dollar_amount` to whole shares and raises an
+`INSUFFICIENT_FOR_WHOLE_SHARE` blocking alert if `< 1` whole share can
+be purchased — treat that as a blocking alert per Step 6, log
+`"placed": false` with the alert message, and do not proceed to
+`place_equity_order`.
 
 Never change `execution.mode` yourself. Every `order` entry must carry
 `proposal_date` (same as Step 7's `risk_check` entries) — Step 0's

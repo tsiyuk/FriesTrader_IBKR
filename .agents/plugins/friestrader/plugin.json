@@ -1,0 +1,5 @@
+{
+  "name": "friestrader",
+  "description": "Unified FriesTrader MCP server plugin (Moomoo SG paper-first, multi-broker pluggable)",
+  "disabled": true
+}
