@@ -33,7 +33,7 @@
 
     "min_avg_daily_volume": 1000000,
     "min_market_cap_usd": 2000000000,
-    "max_market_cap_usd": 50000000000,
+    "max_market_cap_usd": 10000000000000,
 
     "penny_stock_filter_enabled": true,
     "penny_stock_price_threshold_usd": 5.00,
@@ -58,7 +58,7 @@
 
   "position_sizing": {
     "max_position_pct_of_account": 0.20,
-    "max_concurrent_positions": 4,
+    "max_concurrent_positions": 12,
     "min_cash_buffer_pct": 0.10,
     "min_top_up_usd": 5.00,
     "min_top_up_pct_of_target": 0.10,

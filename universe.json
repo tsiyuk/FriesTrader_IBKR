@@ -3,23 +3,40 @@
     {
       "list_id": "local:FriesTrader",
       "display_name": "FriesTrader",
-      "description": "Default liquid US mid/large-cap equity universe fallback when the active broker does not expose native watchlists or needs a local mirror.",
+      "description": "Mirrored long IBKR holdings plus liquid US mega-cap equities used as the local watchlist fallback.",
       "symbols": [
+        "AVGO",
+        "CRWV",
+        "GLDM",
+        "GOOG",
+        "META",
+        "OKLO",
+        "QQQM",
+        "SLV",
+        "VST",
+        "XLU",
         "AAPL",
         "MSFT",
         "NVDA",
         "AMD",
-        "GOOGL",
-        "AMZN",
-        "META",
+        "AMZN"
+      ]
+    },
+    {
+      "list_id": "local:IBKR_Holdings",
+      "display_name": "IBKR_Holdings",
+      "description": "Strict mirror of the 10 long positions from the user's IBKR snapshot (ANT short excluded).",
+      "symbols": [
         "AVGO",
-        "CRM",
-        "LLY",
-        "UNH",
-        "JPM",
-        "GS",
-        "XOM",
-        "CAT"
+        "CRWV",
+        "GLDM",
+        "GOOG",
+        "META",
+        "OKLO",
+        "QQQM",
+        "SLV",
+        "VST",
+        "XLU"
       ]
     }
   ]

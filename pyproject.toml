@@ -35,6 +35,7 @@ dev = [
 friestrader-mcp = "friestrader.mcp_server:main"
 friestrader-smoke = "friestrader.smoke_test:main"
 friestrader-agy-setup = "friestrader.agy_setup:main"
+friestrader-sync-paper = "friestrader.sync_positions:main"
 
 [tool.setuptools]
 package-dir = { "" = "src" }

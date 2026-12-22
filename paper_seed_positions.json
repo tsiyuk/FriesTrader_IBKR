@@ -1,0 +1,76 @@
+{
+  "source": "IBKR snapshot",
+  "snapshot_date": "2026-12-22",
+  "note": "Paper orders fill at current market price; historical IBKR average prices are stored for reference only. Short positions are excluded because FriesTrader and standard paper accounts are long-only.",
+  "positions": [
+    {
+      "symbol": "AVGO",
+      "quantity": 9,
+      "ibkr_avg_price": 344.06,
+      "ibkr_last_price": 383.90
+    },
+    {
+      "symbol": "CRWV",
+      "quantity": 11,
+      "ibkr_avg_price": 67.87,
+      "ibkr_last_price": 52.50
+    },
+    {
+      "symbol": "GLDM",
+      "quantity": 5,
+      "ibkr_avg_price": 84.07,
+      "ibkr_last_price": 70.78
+    },
+    {
+      "symbol": "GOOG",
+      "quantity": 20,
+      "ibkr_avg_price": 306.25,
+      "ibkr_last_price": 283.79
+    },
+    {
+      "symbol": "META",
+      "quantity": 1,
+      "ibkr_avg_price": 551.77,
+      "ibkr_last_price": 723.00
+    },
+    {
+      "symbol": "OKLO",
+      "quantity": 20,
+      "ibkr_avg_price": 40.22,
+      "ibkr_last_price": 21.03
+    },
+    {
+      "symbol": "QQQM",
+      "quantity": 13,
+      "ibkr_avg_price": 264.01,
+      "ibkr_last_price": 275.06
+    },
+    {
+      "symbol": "SLV",
+      "quantity": 2,
+      "ibkr_avg_price": 50.28,
+      "ibkr_last_price": 36.81
+    },
+    {
+      "symbol": "VST",
+      "quantity": 5,
+      "ibkr_avg_price": 147.75,
+      "ibkr_last_price": 145.20
+    },
+    {
+      "symbol": "XLU",
+      "quantity": 10,
+      "ibkr_avg_price": 43.30,
+      "ibkr_last_price": 42.91
+    }
+  ],
+  "excluded_short_positions": [
+    {
+      "symbol": "ANT",
+      "quantity": -2,
+      "ibkr_avg_price": 148.00,
+      "ibkr_last_price": 143.44,
+      "reason": "Short position excluded from long-only paper mirror"
+    }
+  ]
+}
