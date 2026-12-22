@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import logging
 import math
 import sys
 from datetime import date, timedelta
@@ -30,7 +31,15 @@ from friestrader.models import (
     WatchlistItem,
 )
 
+logger = logging.getLogger("friestrader.brokers.moomoo")
+
 _KNOWN_MARKET_PREFIXES = frozenset({"US", "HK", "SG", "SH", "SZ", "JP", "AU", "CA", "MY", "FX"})
+
+
+def _is_likely_otc_symbol(symbol: str) -> bool:
+    """Heuristically detect 5-letter FINRA OTC ADRs/foreign ordinaries/bankruptcy tickers (Y/F/Q)."""
+    sym = symbol.strip().upper()
+    return len(sym) == 5 and sym.isalpha() and sym[-1] in {"Y", "F", "Q"}
 
 _ORDER_STATUS_MAP: dict[str, str] = {
     "FILLED_ALL": "filled",
@@ -471,14 +480,14 @@ class MoomooBroker(BrokerAdapter):
         qot = self._ensure_quote_ctx()
         rules = universe_rules or {}
 
-        filters: list[Any] = []
+        base_filters: list[Any] = []
         min_price = _safe_float(rules.get("penny_stock_price_threshold_usd"), 5.0)
         if rules.get("penny_stock_filter_enabled", True) and min_price is not None:
             price_filter = ft.SimpleFilter()
             price_filter.stock_field = ft.StockField.CUR_PRICE
             price_filter.filter_min = float(min_price)
             price_filter.is_no_filter = False
-            filters.append(price_filter)
+            base_filters.append(price_filter)
 
         min_cap = _safe_float(rules.get("min_market_cap_usd"))
         max_cap = _safe_float(rules.get("max_market_cap_usd"))
@@ -490,20 +499,49 @@ class MoomooBroker(BrokerAdapter):
             if max_cap is not None:
                 cap_filter.filter_max = float(max_cap)
             cap_filter.is_no_filter = False
-            filters.append(cap_filter)
+            base_filters.append(cap_filter)
 
         vol_filter = ft.SimpleFilter()
         vol_filter.stock_field = ft.StockField.VOLUME_RATIO
         vol_filter.filter_min = 1.0
         vol_filter.sort = ft.SortDir.DESCEND
         vol_filter.is_no_filter = False
-        filters.append(vol_filter)
+        base_filters.append(vol_filter)
 
+        filters = list(base_filters)
+        used_acc_filter = False
+        min_avg_vol = _safe_float(rules.get("min_avg_volume_30d"), 1_000_000.0)
+        if (
+            min_avg_vol is not None
+            and min_avg_vol > 0
+            and hasattr(ft, "AccumulateFilter")
+            and hasattr(ft.StockField, "VOLUME")
+        ):
+            # AccumulateField_Volume represents daily average volume (20 trading days ~= 30 calendar days).
+            avg_vol_filter = ft.AccumulateFilter()
+            avg_vol_filter.stock_field = ft.StockField.VOLUME
+            avg_vol_filter.days = 20
+            avg_vol_filter.filter_min = float(min_avg_vol)
+            avg_vol_filter.is_no_filter = False
+            filters.append(avg_vol_filter)
+            used_acc_filter = True
+
+        fetch_num = max(25, min(int(max_candidates) * 5, 200))
         ret, data = qot.get_stock_filter(
             market=self._qot_market(),
             filter_list=filters,
-            num=max(1, min(int(max_candidates), 200)),
+            num=fetch_num,
         )
+        if ret != self._ret_ok() and used_acc_filter:
+            logger.warning(
+                "Moomoo get_stock_filter with AccumulateFilter failed (%s); retrying with base filters.",
+                data,
+            )
+            ret, data = qot.get_stock_filter(
+                market=self._qot_market(),
+                filter_list=base_filters,
+                num=fetch_num,
+            )
         if ret != self._ret_ok():
             raise BrokerDataUnavailableError(f"Moomoo get_stock_filter failed: {data}")
 
@@ -513,14 +551,22 @@ class MoomooBroker(BrokerAdapter):
         elif isinstance(data, list):
             stock_items = data
 
+        is_us_market = self.settings.broker.market.strip().upper() == "US"
         candidates: list[ScanCandidate] = []
-        for entry in stock_items[:max_candidates]:
+        seen: set[str] = set()
+        for entry in stock_items:
             code = getattr(entry, "stock_code", None)
             if not code:
                 continue
+            sym = from_moomoo_code(str(code))
+            if sym in seen:
+                continue
+            if is_us_market and _is_likely_otc_symbol(sym):
+                continue
+            seen.add(sym)
             candidates.append(
                 ScanCandidate(
-                    symbol=from_moomoo_code(str(code)),
+                    symbol=sym,
                     name=getattr(entry, "stock_name", None),
                     last_trade_price=_safe_float(getattr(entry, "cur_price", None)),
                     market_cap=_safe_float(getattr(entry, "market_val", None)),
@@ -528,6 +574,8 @@ class MoomooBroker(BrokerAdapter):
                     source="market_scan",
                 )
             )
+            if len(candidates) >= max_candidates:
+                break
         return ScanResult(scan_id=scan_id, items=candidates, source="moomoo")
 
     def _fetch_snapshots(self, symbols: list[str]) -> list[dict[str, Any]]:

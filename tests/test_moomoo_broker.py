@@ -42,6 +42,16 @@ class _FakeSimpleFilter:
         self.is_no_filter = None
 
 
+class _FakeAccumulateFilter:
+    def __init__(self) -> None:
+        self.stock_field = None
+        self.filter_min = None
+        self.filter_max = None
+        self.sort = None
+        self.is_no_filter = None
+        self.days = 1
+
+
 class _FakeSDK:
     RET_OK = RET_OK
     RET_ERROR = RET_ERROR
@@ -93,11 +103,13 @@ class _FakeSDK:
         CUR_PRICE = "CUR_PRICE"
         MARKET_VAL = "MARKET_VAL"
         VOLUME_RATIO = "VOLUME_RATIO"
+        VOLUME = "VOLUME"
 
     class SortDir:
         DESCEND = "DESCEND"
 
     SimpleFilter = _FakeSimpleFilter
+    AccumulateFilter = _FakeAccumulateFilter
 
     created_trade_kwargs: list[dict[str, Any]] = []
 
@@ -117,7 +129,9 @@ class _FakeQuoteContext:
     def __init__(self, **kwargs: Any) -> None:
         self.kwargs = kwargs
         self.fail_snapshot = False
+        self.fail_accumulate_filter = False
         self.last_filters: list[Any] = []
+        self.last_num: int | None = None
         self.closed = False
 
     def close(self) -> None:
@@ -135,17 +149,22 @@ class _FakeQuoteContext:
         )
 
     def get_stock_filter(self, market: str, filter_list: list[Any], num: int = 20) -> tuple[int, Any]:
-        self.last_filters = filter_list
+        self.last_filters = list(filter_list)
+        self.last_num = num
+        if self.fail_accumulate_filter and any(isinstance(f, _FakeAccumulateFilter) for f in filter_list):
+            return RET_ERROR, "AccumulateFilter unsupported"
         items = [
-            SimpleNamespace(
-                stock_code="US.AMD",
-                stock_name="AMD",
-                cur_price=155.0,
-                market_val=250_000_000_000.0,
-                volume_ratio=2.4,
-            )
+            SimpleNamespace(stock_code="US.BRTHY", stock_name="OTC Y1", cur_price=12.0, market_val=5e9, volume_ratio=9.0),
+            SimpleNamespace(stock_code="US.ALORY", stock_name="OTC Y2", cur_price=15.0, market_val=6e9, volume_ratio=8.0),
+            SimpleNamespace(stock_code="US.CHGCY", stock_name="OTC Y3", cur_price=20.0, market_val=7e9, volume_ratio=7.0),
+            SimpleNamespace(stock_code="US.FAKEF", stock_name="OTC F", cur_price=22.0, market_val=8e9, volume_ratio=6.0),
+            SimpleNamespace(stock_code="US.BANKQ", stock_name="OTC Q", cur_price=10.0, market_val=4e9, volume_ratio=5.0),
+            SimpleNamespace(stock_code="US.AMD", stock_name="AMD", cur_price=155.0, market_val=250e9, volume_ratio=2.4),
+            SimpleNamespace(stock_code="US.GOOGL", stock_name="Alphabet", cur_price=180.0, market_val=2.2e12, volume_ratio=2.1),
+            SimpleNamespace(stock_code="US.ANT", stock_name="Anthropic", cur_price=145.0, market_val=300e9, volume_ratio=1.9),
+            SimpleNamespace(stock_code="US.AMD", stock_name="AMD dup", cur_price=155.0, market_val=250e9, volume_ratio=1.8),
         ]
-        return RET_OK, (True, 1, items)
+        return RET_OK, (True, len(items), items)
 
     def get_market_snapshot(self, codes: list[str]) -> tuple[int, Any]:
         if self.fail_snapshot:
@@ -412,9 +431,27 @@ def test_moomoo_broker_operations_and_stdout_isolation(
     wl_items = broker.get_watchlist_items("US Equities")
     assert [i.symbol for i in wl_items] == ["AAPL"]  # HK.00700 filtered out for US market
 
-    scan = broker.run_scan("default_movers", {"min_market_cap_usd": 2e9, "max_market_cap_usd": 5e11}, 5)
-    assert [c.symbol for c in scan.items] == ["AMD"]
+    scan = broker.run_scan(
+        "default_movers",
+        {"min_market_cap_usd": 2e9, "max_market_cap_usd": 5e11, "min_avg_volume_30d": 1_000_000},
+        5,
+    )
+    assert [c.symbol for c in scan.items] == ["AMD", "GOOGL", "ANT"]
     assert all(f.is_no_filter is False for f in broker._quote_ctx.last_filters)
+    assert broker._quote_ctx.last_num == 25
+    acc_filters = [f for f in broker._quote_ctx.last_filters if isinstance(f, _FakeAccumulateFilter)]
+    assert len(acc_filters) == 1
+    assert acc_filters[0].stock_field == "VOLUME"
+    assert acc_filters[0].days == 20
+    assert acc_filters[0].filter_min == 1_000_000.0
+    assert acc_filters[0].is_no_filter is False
+
+    # Fallback retry when OpenD rejects AccumulateFilter
+    broker._quote_ctx.fail_accumulate_filter = True
+    scan_fb = broker.run_scan("default_movers", {"min_market_cap_usd": 2e9, "max_market_cap_usd": 5e11}, 5)
+    assert [c.symbol for c in scan_fb.items] == ["AMD", "GOOGL", "ANT"]
+    assert not any(isinstance(f, _FakeAccumulateFilter) for f in broker._quote_ctx.last_filters)
+    broker._quote_ctx.fail_accumulate_filter = False
 
     quotes = broker.get_equity_quotes(["AAPL"])
     assert quotes[0].last_trade_price == 225.0

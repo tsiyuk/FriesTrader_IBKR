@@ -3,7 +3,7 @@
     {
       "list_id": "local:FriesTrader",
       "display_name": "FriesTrader",
-      "description": "Mirrored long IBKR holdings plus liquid US mega-cap equities used as the local watchlist fallback.",
+      "description": "Mirrored 10 long IBKR holdings, ANT for long/avoid observation (FriesTrader is long-only and never shorts), plus 5 liquid US mega-caps.",
       "symbols": [
         "AVGO",
         "CRWV",
@@ -19,7 +19,8 @@
         "MSFT",
         "NVDA",
         "AMD",
-        "AMZN"
+        "AMZN",
+        "ANT"
       ]
     },
     {

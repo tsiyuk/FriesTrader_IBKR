@@ -84,9 +84,11 @@ In **AGY Settings (Project-Level Settings for this repository)**:
 
 ---
 
-## Step 5 — Set Up Scheduled Tasks (`/schedule`)
+## Step 5 — Set Up Recurring Jobs (`/automation` vs `/schedule`)
 
-Create two recurring **Scheduled Tasks** in AGY using **`time_zone: "America/Chicago"`** so US Daylight Saving Time transitions are handled automatically even though your machine is in **Singapore (`Asia/Singapore`)**:
+In Desktop Antigravity App, use **`/automation`** for persistent standing background jobs that keep running across sessions (saved under `~/.gemini/config/sidecars/`, runs while your computer is awake with **Settings > Preferences > General > Prevent sleep** enabled); **`/schedule`** is scoped to the current active conversation.
+
+Create two recurring jobs using **`time_zone: "America/Chicago"`** so US Daylight Saving Time transitions are handled automatically even though your machine is in **Singapore (`Asia/Singapore`)**:
 
 | Task | Cron (`America/Chicago`) | Approximate Singapore Time | Skill / Prompt |
 | :--- | :--- | :--- | :--- |

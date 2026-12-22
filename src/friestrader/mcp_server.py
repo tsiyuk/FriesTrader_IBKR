@@ -7,7 +7,9 @@ import functools
 import logging
 import sys
 from collections.abc import Callable
+from datetime import datetime
 from typing import Any
+from zoneinfo import ZoneInfo
 
 try:
     from mcp.server.mcpserver import MCPServer
@@ -15,6 +17,7 @@ except ImportError:  # pragma: no cover - compatibility with mcp<2
     from mcp.server.fastmcp import FastMCP as MCPServer  # type: ignore[no-redef]
 
 from friestrader.brokers.registry import create_broker
+from friestrader.calendar import summarize_earnings_distances
 from friestrader.config import Settings
 from friestrader.models import (
     FriesTraderError,
@@ -149,11 +152,30 @@ def build_mcp_server(service: TradingService, read_only: bool = True) -> MCPServ
             "count": len(positions),
         }
 
-    @mcp.tool(description="Fetch recent reported and upcoming earnings dates and EPS surprise/estimates.")
+    @mcp.tool(
+        description=(
+            "Fetch recent reported and upcoming earnings dates and EPS surprise/estimates, "
+            "including deterministic NYSE trading-day distances (trading_days_to_next_earnings, "
+            "trading_days_since_last_earnings)."
+        )
+    )
     @_safe_tool
     def get_earnings_results(symbol: str) -> dict[str, Any]:
+        as_of = datetime.now(ZoneInfo("America/New_York")).date()
         results = [e.to_dict() for e in service.get_earnings_results(symbol=symbol)]
-        return {"symbol": symbol.strip().upper(), "results": results, "count": len(results)}
+        summary = summarize_earnings_distances(results, as_of=as_of)
+        for item, delta in zip(results, summary["per_entry_deltas"], strict=True):
+            item["report"]["trading_days_from_today"] = delta
+        return {
+            "symbol": symbol.strip().upper(),
+            "as_of_date": as_of.isoformat(),
+            "next_earnings_date": summary["next_earnings_date"],
+            "trading_days_to_next_earnings": summary["trading_days_to_next_earnings"],
+            "last_earnings_date": summary["last_earnings_date"],
+            "trading_days_since_last_earnings": summary["trading_days_since_last_earnings"],
+            "results": results,
+            "count": len(results),
+        }
 
     @mcp.tool(description="Fetch portfolio account totals (total_value, equity_value, cash, buying_power).")
     @_safe_tool

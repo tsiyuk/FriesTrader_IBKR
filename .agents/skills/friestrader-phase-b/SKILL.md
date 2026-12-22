@@ -19,7 +19,7 @@ Performs **Steps 0 and 4–9** of [PHASE_B_TASK.md](../../../PHASE_B_TASK.md).
 ## Procedure
 
 1. **Get real `America/Chicago` date, weekday, and time:**
-   - Run `.venv/bin/python -m friestrader.clock` (or `.venv\Scripts\python.exe -m friestrader.clock` on Windows / `python3 -m friestrader.clock`).
+   - Use the project's active/configured Python environment: `python -m friestrader.clock` (or `<venv>/bin/python -m friestrader.clock` such as `.venv/bin/python` or `moomoo_env/bin/python`; `<venv>\Scripts\python.exe -m friestrader.clock` on Windows; fallback `python3 -m friestrader.clock`).
    - Record `date`, `timestamp` (`HH:mm:ss`), and `is_monday` (for Step 7's weekend-gap search).
 2. **Confirm broker state & load fresh files (Step 0):**
    - Call `broker_health` first via MCP.
@@ -31,7 +31,7 @@ Performs **Steps 0 and 4–9** of [PHASE_B_TASK.md](../../../PHASE_B_TASK.md).
    - Re-pull `get_portfolio` and `get_equity_positions` after Step 6 sells.
 4. **Enforce buy-side gate, ranking, sizing & execution (Steps 7–8):**
    - Run Monday weekend-gap news check if `is_monday` is true.
-   - Run `entry_gate.py` per candidate and `pnl_pct.py` for daily/weekly drawdown halt checks.
+   - Run `entry_gate.py` per candidate using `get_earnings_results`'s deterministic `trading_days_to_next_earnings` (or `python -m friestrader.clock --trading-days-to <date>`) instead of counting trading days by hand, and run `pnl_pct.py` for daily/weekly drawdown halt checks.
    - Pipe candidates through `rank_candidates.py | position_sizing.py` verbatim.
    - Execute approved buys via `review_equity_order` -> live-order gate -> `place_equity_order` -> `get_equity_orders`. Handle `INSUFFICIENT_FOR_WHOLE_SHARE` alerts verbatim as rejected (`"placed": false`).
 5. **Log & verify (Step 9):**
