@@ -22,6 +22,11 @@ moomoo = [
 data = [
   "yfinance>=0.2.50",
 ]
+quant = [
+  "numpy>=1.24",
+  "scipy>=1.10",
+  "quant-trading-math @ git+https://github.com/51bodila/quant-trading-math.git",
+]
 all = [
   "moomoo-api>=9.0",
   "pandas>=2.0",
@@ -36,6 +41,7 @@ friestrader-mcp = "friestrader.mcp_server:main"
 friestrader-smoke = "friestrader.smoke_test:main"
 friestrader-agy-setup = "friestrader.agy_setup:main"
 friestrader-sync-paper = "friestrader.sync_positions:main"
+friestrader-risk-check = "friestrader.risk_report:main"
 
 [tool.setuptools]
 package-dir = { "" = "src" }

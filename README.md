@@ -98,6 +98,24 @@ friestrader-smoke --broker mock --symbol AAPL
 pytest -v
 ```
 
+### 2b. Optional: Read-only portfolio correlation & risk check (`quant-trading-math`)
+
+Install the optional `quant` extra (powered by
+[`51bodila/quant-trading-math`](https://github.com/51bodila/quant-trading-math))
+to inspect portfolio correlation, Ledoit-Wolf shrinkage covariance, PCA factor
+concentration, effective independent bets, beta/CAPM alpha vs. `QQQM`, and
+95% parametric VaR / Expected Shortfall — **100% read-only (0 orders)**,
+leaving `scripts/*.py` and MCP trading tools untouched:
+
+```bash
+pip install -e ".[quant]"
+# Auto-select live positions -> paper_seed_positions.json -> default watchlist
+friestrader-risk-check --broker moomoo --benchmark QQQM
+# Explicit sources / JSON output
+friestrader-risk-check --broker moomoo --source seed
+friestrader-risk-check --broker moomoo --source watchlist --json
+```
+
 ### 3a. Connect to Google Antigravity (AGY) — Recommended
 
 This repo includes native AGY workspace rules ([`AGENTS.md`](AGENTS.md)),

@@ -112,3 +112,24 @@ Create two recurring jobs using **`time_zone: "America/Chicago"`** so US Dayligh
    - Manually change `risk_rules.json["execution"]["mode"]` from `"dry_run"` to `"live"` while keeping `"broker": { "environment": "paper" }`.
    - Re-run `friestrader-agy-setup --allow-paper-orders` (or set `FRIESTRADER_ALLOW_PAPER_ORDERS=true` in `.env` / plugin env).
 3. **Real Money (`TrdEnv.REAL`)**: Requires ALL gates opened manually (`broker.environment = "live"`, `FRIESTRADER_ENV=live`, `FRIESTRADER_ALLOW_LIVE_ORDERS=true`, `execution.mode = "live"`, 10+ dry-run cycles, and `MOOMOO_UNLOCK_PASSWORD`).
+
+---
+
+## Optional — Read-Only Portfolio Correlation & Risk Check (`friestrader-risk-check`)
+
+Install the optional `quant` extra (pulls `numpy`, `scipy`, and [`51bodila/quant-trading-math`](https://github.com/51bodila/quant-trading-math)):
+
+```bash
+pip install -e ".[quant]"
+# Or directly: pip install git+https://github.com/51bodila/quant-trading-math.git
+```
+
+Run the zero-order diagnostic against live positions, `paper_seed_positions.json`, or your watchlist (`--benchmark QQQM` default):
+
+```bash
+friestrader-risk-check --broker moomoo --source auto --benchmark QQQM
+friestrader-risk-check --broker moomoo --source seed
+friestrader-risk-check --broker moomoo --source watchlist --json
+```
+
+This CLI always forces `read_only=True`, places **0 orders**, and does not touch `scripts/*.py` or the MCP server tools.
