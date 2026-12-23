@@ -11,3 +11,4 @@ build/
 dist/
 .agents/plugins/*/mcp_config.json
 *.bak
+.friestrader_inbox_state.json

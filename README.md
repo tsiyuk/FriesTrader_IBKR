@@ -132,6 +132,16 @@ friestrader-substack --symbols AVGO --match-mode broad --days 14
 friestrader-substack --categories semiconductors,macro --days 14
 ```
 
+### 2d. Optional: Research Idea Inbox & mobile forwarding (`get_research_inbox`)
+
+Capture social posts or theme tips into an expiring JSONL inbox (`research_inbox.jsonl`) with zero extra dependencies; Phase A merges active non-expired tickers (`"source": "research_inbox"`, capped at 5) through every Step 1–3 mechanical filter:
+
+```bash
+friestrader-idea --list
+friestrader-idea --add "Raw social/news note..." --title "Short title" --symbols CRL --counter "Risk 1" --ttl-days 21
+friestrader-idea --sync   # Optional: pulls GitHub Secret Gist comments or private Telegram Bot updates
+```
+
 ### 3a. Connect to Google Antigravity (AGY) — Recommended
 
 This repo includes native AGY workspace rules ([`AGENTS.md`](AGENTS.md)),

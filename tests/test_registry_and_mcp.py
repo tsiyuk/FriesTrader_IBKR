@@ -174,8 +174,9 @@ def test_registry_and_custom_broker_plugin(tmp_path: Path, monkeypatch: pytest.M
 
     async def _check() -> None:
         tools = {t.name for t in await mcp.list_tools()}
-        assert len(tools) == 14
+        assert len(tools) == 15
         assert "get_substack_posts" in tools
+        assert "get_research_inbox" in tools
         assert "review_equity_order" not in tools
         assert "place_equity_order" not in tools
         assert "cancel_equity_order" not in tools
@@ -216,8 +217,9 @@ def test_mcp_phase_b_tools_safety_and_idempotency(
 
     async def _run() -> None:
         tools = {t.name for t in await mcp.list_tools()}
-        assert len(tools) == 17
+        assert len(tools) == 18
         assert "get_substack_posts" in tools
+        assert "get_research_inbox" in tools
         assert {"review_equity_order", "place_equity_order", "cancel_equity_order"}.issubset(tools)
 
         # Whole-share review works even while execution.mode == dry_run

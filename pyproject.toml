@@ -43,6 +43,7 @@ friestrader-agy-setup = "friestrader.agy_setup:main"
 friestrader-sync-paper = "friestrader.sync_positions:main"
 friestrader-risk-check = "friestrader.risk_report:main"
 friestrader-substack = "friestrader.data.substack:main"
+friestrader-idea = "friestrader.data.research_inbox:main"
 
 [tool.setuptools]
 package-dir = { "" = "src" }

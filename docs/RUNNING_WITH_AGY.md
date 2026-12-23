@@ -163,3 +163,23 @@ Moomoo's standard US paper account starts with a fixed `$1,000,000` virtual bala
 - **`broker.paper_capital_usd`** (default `30000`, strictly ignored when `environment == "live"`): subtracts `(paper_broker_initial_cash_usd - paper_capital_usd)` from raw broker cash/total value inside `get_portfolio()`. Set to `null` (or env `FRIESTRADER_PAPER_CAPITAL_USD=0`) to use raw broker balance. `FRIESTRADER_PAPER_CAPITAL_USD` and `FRIESTRADER_PAPER_BROKER_INITIAL_CASH_USD` can override the JSON values.
 - **`position_sizing.conviction_tier_pct`** (default `{"high": 0.20, "medium": 0.12, "low": 0.06}`): passed verbatim to `scripts/position_sizing.py --conviction-pct` via `broker_health.conviction_pct_arg` and used as `target_size` in `scripts/conviction_trim.py`. At `$30,000`, defaults yield `$6,000 / $3,600 / $1,800`; to target ~`$4,000 / $2,400 / $1,200` on `$30,000`, set `{"high": 0.1333, "medium": 0.08, "low": 0.04}`.
 
+---
+
+## Optional — Research Idea Inbox & Mobile Forwarding (`get_research_inbox` / `friestrader-idea`)
+
+Capture ad-hoc themes or social tips into `research_inbox.jsonl` (stdlib-only, auto-expiring TTL, default 21 days):
+
+```bash
+friestrader-idea --list
+friestrader-idea --add "Raw note..." --title "Theme title" --symbols CRL --excluded "Private Co" --counter "Key risk" --ttl-days 21
+friestrader-idea --archive <idea_id>
+friestrader-idea --sync   # Syncs configured GitHub Secret Gist / Telegram Bot updates into status="raw"
+```
+
+Mobile forwarding options (set in `.env`, never commit real tokens):
+- **GitHub Secret Gist comments (recommended — never expires):** create a Secret Gist, add comments via the GitHub mobile app or an iPhone Shortcut, and set `FRIESTRADER_GIST_ID`, `FRIESTRADER_GIST_TOKEN` (gist-only fine-grained/classic token), and `FRIESTRADER_GIST_ALLOWED_USER`.
+- **Private Telegram Bot (fastest mobile share):** create a bot via `@BotFather`, send yourself a message, and set `FRIESTRADER_TELEGRAM_BOT_TOKEN` plus **required** whitelist `FRIESTRADER_TELEGRAM_ALLOWED_CHAT_ID`. Note Telegram's `getUpdates` holds unpolled messages for ~24 hours.
+
+Phase A calls `get_research_inbox(max_candidates=5, sync_remote=True)` in Step 1. Active non-expired tickers merge additively (`"source": "research_inbox"`, capped at 5) with **zero filter exemptions**; raw mobile notes surface in the report for triage via the `friestrader-idea-triage` skill.
+
+

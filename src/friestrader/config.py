@@ -194,6 +194,7 @@ class Settings:
     safety: SafetyConfig
     risk_rules: dict[str, Any] = field(default_factory=dict)
     substack_feeds_path: Path | None = None
+    research_inbox_path: Path | None = None
 
     @classmethod
     def load(
@@ -339,6 +340,7 @@ class Settings:
             safety=safety_cfg,
             risk_rules=risk_rules,
             substack_feeds_path=root / "substack_feeds.json",
+            research_inbox_path=root / "research_inbox.jsonl",
         )
 
     def reload_risk_rules(self) -> dict[str, Any]:

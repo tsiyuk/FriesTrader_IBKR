@@ -15,6 +15,7 @@ from friestrader.config import (
 from friestrader.data.base import MarketDataProvider
 from friestrader.data.local_universe import LocalUniverseProvider
 from friestrader.data.pnl_fallback import LocalTradeLogPnLProvider
+from friestrader.data.research_inbox import ResearchInboxProvider
 from friestrader.data.substack import SubstackFeedProvider
 from friestrader.data.yfinance_provider import YFinanceDataProvider
 from friestrader.models import (
@@ -53,6 +54,7 @@ class TradingService:
         local_universe: LocalUniverseProvider | None = None,
         pnl_fallback: LocalTradeLogPnLProvider | None = None,
         substack_provider: SubstackFeedProvider | None = None,
+        research_inbox_provider: ResearchInboxProvider | None = None,
     ) -> None:
         self.settings = settings
         self.broker = broker
@@ -76,6 +78,11 @@ class TradingService:
             substack_provider
             if substack_provider is not None
             else SubstackFeedProvider(settings.substack_feeds_path or (settings.repo_root / "substack_feeds.json"))
+        )
+        self.research_inbox_provider = (
+            research_inbox_provider
+            if research_inbox_provider is not None
+            else ResearchInboxProvider(settings.research_inbox_path or (settings.repo_root / "research_inbox.jsonl"))
         )
 
     def broker_health(self) -> dict[str, Any]:
@@ -318,6 +325,20 @@ class TradingService:
             max_posts=max_posts,
             include_excerpt=include_excerpt,
             max_chars=max_chars,
+        )
+
+    def get_research_inbox(
+        self,
+        include_expired: bool = False,
+        include_raw: bool = True,
+        max_candidates: int = 5,
+        sync_remote: bool = True,
+    ) -> dict[str, Any]:
+        return self.research_inbox_provider.get_inbox(
+            include_expired=include_expired,
+            include_raw=include_raw,
+            max_candidates=max_candidates,
+            sync_remote=sync_remote,
         )
 
     def get_equity_positions(self, account_number: str | None = None) -> list[Position]:

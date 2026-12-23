@@ -16,4 +16,5 @@ These rules govern every automated and interactive trading session inside this r
 Use these project skills when executing workflows:
 - **`friestrader-phase-a`**: Daily after-close universe screening & thesis generation (`PHASE_A_TASK.md`, Steps 1–3).
 - **`friestrader-phase-b`**: Daily post-open re-verification, deterministic risk enforcement, gated execution, and logging (`PHASE_B_TASK.md`, Steps 0 & 4–9).
+- **`friestrader-idea-triage`**: Fact-check pasted or mobile-forwarded social/news tips and save expiring US-listed candidate ideas into `research_inbox.jsonl`.
 - **`friestrader-smoke`**: Zero-order OpenD / broker connectivity and market-data health check (`friestrader-smoke`).
