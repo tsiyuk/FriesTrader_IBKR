@@ -1,0 +1,4 @@
+{
+  "note": "Configure free/public Substack publications here. Paste any homepage URL (https://example.substack.com), article URL (https://example.substack.com/p/...), @handle, or direct /feed URL; FriesTrader automatically resolves the RSS feed.",
+  "feeds": []
+}

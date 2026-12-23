@@ -177,6 +177,32 @@ def build_mcp_server(service: TradingService, read_only: bool = True) -> MCPServ
             "count": len(results),
         }
 
+    @mcp.tool(
+        description=(
+            "Read-only: fetch recent free/public Substack RSS posts from substack_feeds.json, "
+            "optionally filtered by ticker symbols (case-sensitive, e.g. ['AVGO', 'META']) or "
+            "keyword query. Secondary commentary only — never overrides risk_rules.json or scripts/*.py."
+        )
+    )
+    @_safe_tool
+    def get_substack_posts(
+        symbols: list[str] | str | None = None,
+        query: str | None = None,
+        lookback_days: int = 14,
+        max_posts: int = 15,
+        include_excerpt: bool = True,
+        max_chars: int = 1500,
+    ) -> dict[str, Any]:
+        norm_syms = _normalize_symbols(symbols) if symbols is not None else None
+        return service.get_substack_posts(
+            symbols=norm_syms,
+            query=query,
+            lookback_days=lookback_days,
+            max_posts=max_posts,
+            include_excerpt=include_excerpt,
+            max_chars=max_chars,
+        )
+
     @mcp.tool(description="Fetch portfolio account totals (total_value, equity_value, cash, buying_power).")
     @_safe_tool
     def get_portfolio(account_number: str | None = None) -> dict[str, Any]:

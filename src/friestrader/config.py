@@ -112,6 +112,7 @@ class Settings:
     broker: BrokerConfig
     safety: SafetyConfig
     risk_rules: dict[str, Any] = field(default_factory=dict)
+    substack_feeds_path: Path | None = None
 
     @classmethod
     def load(
@@ -248,6 +249,7 @@ class Settings:
             broker=broker_cfg,
             safety=safety_cfg,
             risk_rules=risk_rules,
+            substack_feeds_path=root / "substack_feeds.json",
         )
 
     def reload_risk_rules(self) -> dict[str, Any]:

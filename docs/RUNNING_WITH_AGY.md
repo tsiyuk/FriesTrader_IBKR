@@ -133,3 +133,18 @@ friestrader-risk-check --broker moomoo --source watchlist --json
 ```
 
 This CLI always forces `read_only=True`, places **0 orders**, and does not touch `scripts/*.py` or the MCP server tools.
+
+---
+
+## Optional — Free/Public Substack RSS Feeds (`get_substack_posts` / `friestrader-substack`)
+
+Track public Substack writers using stdlib-only RSS/Atom parsing (zero extra dependencies, zero login):
+
+```bash
+# Paste any homepage URL, /p/... article URL, @handle, or direct /feed URL
+friestrader-substack --add https://example.substack.com --tags ai,semis
+friestrader-substack --list
+friestrader-substack --symbols AVGO,META --days 30
+```
+
+Configured feeds live in `substack_feeds.json` and are exposed to **Phase A** (and Phase B) via the read-only MCP tool **`get_substack_posts`**. Restart AGY Desktop once after pulling so MCP reloads the tool list.

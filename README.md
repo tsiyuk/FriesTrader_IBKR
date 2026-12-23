@@ -116,6 +116,17 @@ friestrader-risk-check --broker moomoo --source seed
 friestrader-risk-check --broker moomoo --source watchlist --json
 ```
 
+### 2c. Optional: Free/public Substack RSS feeds (`get_substack_posts`)
+
+Track free Substack columns with stdlib-only RSS/Atom parsing (zero extra dependencies, zero login) and expose them to Phase A research via the read-only `get_substack_posts` MCP tool:
+
+```bash
+# Accepts homepage URL, /p/... article URL, @handle, or direct /feed URL
+friestrader-substack --add https://example.substack.com --tags ai,semis
+friestrader-substack --list
+friestrader-substack --symbols AVGO,META --days 30
+```
+
 ### 3a. Connect to Google Antigravity (AGY) — Recommended
 
 This repo includes native AGY workspace rules ([`AGENTS.md`](AGENTS.md)),
@@ -137,9 +148,9 @@ Copy [`mcp-config.example.json`](mcp-config.example.json) into your Claude
 Code MCP configuration (updating `/path/to/FriesTrader_IBKR` to your local
 path):
 
-- **`friestrader-phase-a`**: launches `friestrader-mcp --phase a` (13
+- **`friestrader-phase-a`**: launches `friestrader-mcp --phase a` (14
   read-only tools only; order tools are completely hidden).
-- **`friestrader-phase-b`**: launches `friestrader-mcp --phase b` (16 tools;
+- **`friestrader-phase-b`**: launches `friestrader-mcp --phase b` (17 tools;
   `review_equity_order` works in `dry_run`, while `place_equity_order`
   stays hard-blocked by `SafetyGuard` until you manually enable both
   `execution.mode = "live"` in `risk_rules.json` and

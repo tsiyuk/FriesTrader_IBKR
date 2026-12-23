@@ -10,6 +10,7 @@ from friestrader.config import Settings
 from friestrader.data.base import MarketDataProvider
 from friestrader.data.local_universe import LocalUniverseProvider
 from friestrader.data.pnl_fallback import LocalTradeLogPnLProvider
+from friestrader.data.substack import SubstackFeedProvider
 from friestrader.data.yfinance_provider import YFinanceDataProvider
 from friestrader.models import (
     BrokerDataUnavailableError,
@@ -46,6 +47,7 @@ class TradingService:
         data_provider: MarketDataProvider | None = None,
         local_universe: LocalUniverseProvider | None = None,
         pnl_fallback: LocalTradeLogPnLProvider | None = None,
+        substack_provider: SubstackFeedProvider | None = None,
     ) -> None:
         self.settings = settings
         self.broker = broker
@@ -64,6 +66,11 @@ class TradingService:
             pnl_fallback
             if pnl_fallback is not None
             else LocalTradeLogPnLProvider(settings.trade_log_path)
+        )
+        self.substack_provider = (
+            substack_provider
+            if substack_provider is not None
+            else SubstackFeedProvider(settings.substack_feeds_path or (settings.repo_root / "substack_feeds.json"))
         )
 
     def broker_health(self) -> dict[str, Any]:
@@ -278,6 +285,24 @@ class TradingService:
         if self.data_provider is not None:
             return self.data_provider.get_earnings_results(norm_sym)
         return []
+
+    def get_substack_posts(
+        self,
+        symbols: list[str] | None = None,
+        query: str | None = None,
+        lookback_days: int = 14,
+        max_posts: int = 15,
+        include_excerpt: bool = True,
+        max_chars: int = 1500,
+    ) -> dict[str, Any]:
+        return self.substack_provider.get_posts(
+            symbols=symbols,
+            query=query,
+            lookback_days=lookback_days,
+            max_posts=max_posts,
+            include_excerpt=include_excerpt,
+            max_chars=max_chars,
+        )
 
     def get_equity_positions(self, account_number: str | None = None) -> list[Position]:
         return self.broker.get_equity_positions(account_number=account_number)
