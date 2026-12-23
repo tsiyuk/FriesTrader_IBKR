@@ -30,6 +30,198 @@ _PAYWALL_PHRASES = (
     "unlock this post",
 )
 
+DEFAULT_CATEGORY_KEYWORDS: dict[str, tuple[str, ...]] = {
+    "semiconductors": (
+        "半导体",
+        "费半",
+        "费城半导体",
+        "芯片",
+        "存储板块",
+        "存储",
+        "晶圆",
+        "光刻",
+        "SOXX",
+        "SMH",
+        "SOX",
+        "semiconductor",
+        "semiconductors",
+        "chipmaker",
+        "chipmakers",
+        "chips",
+        "foundry",
+        "HBM",
+    ),
+    "ai_infra": (
+        "算力",
+        "数据中心",
+        "大模型",
+        "人工智能",
+        "AI基础设施",
+        "AI资本开支",
+        "GPU",
+        "data center",
+        "datacenter",
+        "AI capex",
+        "hyperscaler",
+        "hyperscalers",
+        "AI networking",
+        "cloud compute",
+        "LLM",
+    ),
+    "us_indices": (
+        "美股大盘",
+        "大盘",
+        "标普",
+        "标普500",
+        "纳指",
+        "纳指100",
+        "纳斯达克",
+        "道指",
+        "罗素",
+        "SPX",
+        "SPY",
+        "QQQ",
+        "QQQM",
+        "NDX",
+        "IWM",
+        "DIA",
+        "Nasdaq-100",
+        "Nasdaq 100",
+        "S&P 500",
+        "S&P500",
+        "Dow Jones",
+    ),
+    "macro": (
+        "美联储",
+        "联储",
+        "美元流动性",
+        "流动性",
+        "实际收益率",
+        "信用利差",
+        "美债",
+        "短债",
+        "国债",
+        "加息",
+        "降息",
+        "衰退",
+        "通胀",
+        "非农",
+        "Fed",
+        "FOMC",
+        "SOFR",
+        "PMI",
+        "PCE",
+        "CPI",
+        "NFP",
+        "Treasury",
+        "real yield",
+        "credit spread",
+        "liquidity",
+        "recession",
+        "rate cut",
+        "rate hike",
+        "RMP",
+    ),
+    "precious_metals": (
+        "黄金",
+        "白银",
+        "金银",
+        "贵金属",
+        "金价",
+        "银价",
+        "GLD",
+        "GLDM",
+        "SLV",
+        "XAU",
+        "XAG",
+        "gold",
+        "silver",
+        "precious metals",
+        "bullion",
+    ),
+    "power_utilities": (
+        "核电",
+        "小堆",
+        "电力",
+        "电网",
+        "公用事业",
+        "核能",
+        "XLU",
+        "SMR",
+        "nuclear",
+        "utilities",
+        "power grid",
+        "electricity",
+    ),
+    "options_flows": (
+        "期权",
+        "期权墙",
+        "期权定价",
+        "隐含波动率",
+        "波动率",
+        "gamma",
+        "delta",
+        "VIX",
+        "0DTE",
+        "expected move",
+        "implied volatility",
+        "options wall",
+    ),
+    "crypto": (
+        "比特币",
+        "以太坊",
+        "加密货币",
+        "币圈",
+        "BTC",
+        "ETH",
+        "IBIT",
+        "Bitcoin",
+        "Ethereum",
+        "crypto",
+    ),
+}
+
+DEFAULT_SYMBOL_PROFILES: dict[str, dict[str, tuple[str, ...]]] = {
+    "AAPL": {"aliases": ("Apple", "苹果"), "categories": ("us_indices",)},
+    "MSFT": {"aliases": ("Microsoft", "微软", "Azure"), "categories": ("ai_infra",)},
+    "NVDA": {"aliases": ("Nvidia", "英伟达"), "categories": ("semiconductors", "ai_infra")},
+    "AVGO": {"aliases": ("Broadcom", "博通"), "categories": ("semiconductors", "ai_infra")},
+    "AMD": {"aliases": ("Advanced Micro Devices", "超威", "超微半导体"), "categories": ("semiconductors", "ai_infra")},
+    "AMZN": {"aliases": ("Amazon", "亚马逊", "AWS"), "categories": ("ai_infra",)},
+    "GOOG": {"aliases": ("GOOGL", "Alphabet", "Google", "谷歌"), "categories": ("ai_infra",)},
+    "GOOGL": {"aliases": ("GOOG", "Alphabet", "Google", "谷歌"), "categories": ("ai_infra",)},
+    "META": {"aliases": ("Meta Platforms", "脸书", "扎克伯格"), "categories": ("ai_infra",)},
+    "CRWV": {"aliases": ("CoreWeave",), "categories": ("ai_infra",)},
+    "ANT": {"aliases": ("Anthropic", "Claude"), "categories": ("ai_infra",)},
+    "OKLO": {"aliases": ("Oklo", "小堆"), "categories": ("power_utilities", "ai_infra")},
+    "VST": {"aliases": ("Vistra",), "categories": ("power_utilities", "ai_infra")},
+    "XLU": {"aliases": ("公用事业", "Utilities", "电力板块"), "categories": ("power_utilities",)},
+    "QQQ": {
+        "aliases": ("QQQM", "NDX", "Nasdaq-100", "Nasdaq 100", "纳指", "纳指100", "纳斯达克", "纳斯达克100"),
+        "categories": ("us_indices", "macro", "options_flows"),
+    },
+    "QQQM": {
+        "aliases": ("QQQ", "NDX", "Nasdaq-100", "Nasdaq 100", "纳指", "纳指100", "纳斯达克", "纳斯达克100"),
+        "categories": ("us_indices", "macro", "options_flows"),
+    },
+    "SPY": {
+        "aliases": ("SPX", "VOO", "S&P 500", "S&P500", "标普", "标普500", "大盘"),
+        "categories": ("us_indices", "macro", "options_flows"),
+    },
+    "SOXX": {
+        "aliases": ("SMH", "SOX", "费半", "费城半导体", "半导体板块", "半导体", "芯片"),
+        "categories": ("semiconductors", "ai_infra"),
+    },
+    "GLDM": {"aliases": ("GLD", "黄金", "金银", "金价", "gold"), "categories": ("precious_metals", "macro")},
+    "SLV": {"aliases": ("白银", "金银", "银价", "silver"), "categories": ("precious_metals", "macro")},
+    "TSLA": {"aliases": ("Tesla", "特斯拉"), "categories": ("us_indices",)},
+    "MU": {"aliases": ("Micron", "美光"), "categories": ("semiconductors", "ai_infra")},
+    "TSM": {"aliases": ("TSMC", "台积电"), "categories": ("semiconductors", "ai_infra")},
+    "IBIT": {"aliases": ("BTC", "Bitcoin", "比特币"), "categories": ("crypto",)},
+}
+
+_VALID_MATCH_MODES = ("soft", "broad", "strict")
+
 
 @dataclass(slots=True)
 class SubstackFeedConfig:
@@ -67,6 +259,8 @@ class SubstackPost:
     tags: list[str]
     matched_symbols: list[str]
     is_likely_paywalled_preview: bool
+    matched_categories: list[str] = field(default_factory=list)
+    match_reasons: list[str] = field(default_factory=list)
 
     def to_dict(self, include_excerpt: bool = True) -> dict[str, Any]:
         data: dict[str, Any] = {
@@ -80,6 +274,8 @@ class SubstackPost:
             "summary": self.summary,
             "tags": list(self.tags),
             "matched_symbols": list(self.matched_symbols),
+            "matched_categories": list(self.matched_categories),
+            "match_reasons": list(self.match_reasons),
             "is_likely_paywalled_preview": self.is_likely_paywalled_preview,
         }
         if include_excerpt:
@@ -274,6 +470,151 @@ def match_symbols_in_text(text: str, symbols: list[str]) -> list[str]:
             seen.add(sym)
             matched.append(sym)
     return matched
+
+
+def _dedupe_strings(items: list[str] | tuple[str, ...], *, lower: bool = False) -> list[str]:
+    out: list[str] = []
+    seen: set[str] = set()
+    for raw in items:
+        s = str(raw).strip()
+        if lower:
+            s = s.lower()
+        if not s:
+            continue
+        key = s.lower()
+        if key not in seen:
+            seen.add(key)
+            out.append(s)
+    return out
+
+
+def _term_in_text(text: str, term: str) -> bool:
+    if not text or not term:
+        return False
+    t = term.strip()
+    if not t:
+        return False
+    if any(ord(ch) > 127 for ch in t):
+        return t.lower() in text.lower()
+    if len(t) <= 5 and any(ch.isalpha() for ch in t) and t == t.upper():
+        return re.search(rf"(?:^|[^A-Za-z0-9_.])\$?{re.escape(t)}(?![A-Za-z0-9_])", text) is not None
+    return re.search(rf"(?:^|[^A-Za-z0-9_]){re.escape(t)}(?![A-Za-z0-9_])", text, flags=re.IGNORECASE) is not None
+
+
+def merge_category_keywords(custom: dict[str, Any] | None = None) -> dict[str, list[str]]:
+    """Merge built-in DEFAULT_CATEGORY_KEYWORDS with optional custom JSON overrides."""
+    merged: dict[str, list[str]] = {k.lower(): list(v) for k, v in DEFAULT_CATEGORY_KEYWORDS.items()}
+    if isinstance(custom, dict):
+        for raw_cat, raw_terms in custom.items():
+            cat = str(raw_cat).strip().lower()
+            if not cat or not isinstance(raw_terms, list):
+                continue
+            existing = merged.get(cat, [])
+            merged[cat] = _dedupe_strings([*existing, *[str(x) for x in raw_terms]])
+    return merged
+
+
+def merge_symbol_profiles(custom: dict[str, Any] | None = None) -> dict[str, dict[str, list[str]]]:
+    """Merge built-in DEFAULT_SYMBOL_PROFILES with optional custom JSON overrides."""
+    merged: dict[str, dict[str, list[str]]] = {
+        sym.upper(): {
+            "aliases": list(profile.get("aliases", ())),
+            "categories": [c.lower() for c in profile.get("categories", ())],
+        }
+        for sym, profile in DEFAULT_SYMBOL_PROFILES.items()
+    }
+    if isinstance(custom, dict):
+        for raw_sym, raw_prof in custom.items():
+            sym = str(raw_sym).strip().upper()
+            if not sym or not isinstance(raw_prof, dict):
+                continue
+            cur = merged.get(sym, {"aliases": [], "categories": []})
+            extra_aliases = raw_prof.get("aliases") if isinstance(raw_prof.get("aliases"), list) else []
+            extra_cats = raw_prof.get("categories") if isinstance(raw_prof.get("categories"), list) else []
+            merged[sym] = {
+                "aliases": _dedupe_strings([*cur["aliases"], *[str(a) for a in extra_aliases]]),
+                "categories": _dedupe_strings([*cur["categories"], *[str(c) for c in extra_cats]], lower=True),
+            }
+    return merged
+
+
+def match_categories_in_text(
+    text: str,
+    categories: list[str] | None = None,
+    category_keywords: dict[str, list[str]] | None = None,
+    post_tags: list[str] | None = None,
+) -> dict[str, list[str]]:
+    """Return {category: [matched_terms]} across requested categories (or all categories)."""
+    cat_map = category_keywords if category_keywords is not None else merge_category_keywords()
+    targets = _dedupe_strings(categories, lower=True) if categories is not None else list(cat_map.keys())
+    lower_tags = {str(t).strip().lower() for t in (post_tags or []) if str(t).strip()}
+    hits: dict[str, list[str]] = {}
+    for cat in targets:
+        matched_terms: list[str] = []
+        if categories is not None and cat in lower_tags:
+            matched_terms.append(f"tag:{cat}")
+        for kw in cat_map.get(cat, []):
+            if _term_in_text(text, kw) and kw not in matched_terms:
+                matched_terms.append(kw)
+        if matched_terms:
+            hits[cat] = matched_terms
+    return hits
+
+
+def soft_match_symbols_in_text(
+    text: str,
+    symbols: list[str],
+    *,
+    include_categories: bool = False,
+    symbol_profiles: dict[str, dict[str, list[str]]] | None = None,
+    category_keywords: dict[str, list[str]] | None = None,
+) -> tuple[list[str], list[str], list[str]]:
+    """Match tickers using exact symbol, multilingual aliases, and optional sector categories."""
+    if not text or not symbols:
+        return [], [], []
+    profiles = symbol_profiles if symbol_profiles is not None else merge_symbol_profiles()
+    cat_kw = category_keywords if category_keywords is not None else merge_category_keywords()
+
+    matched_symbols: list[str] = []
+    extra_categories: list[str] = []
+    match_reasons: list[str] = []
+    seen_syms: set[str] = set()
+    seen_cats: set[str] = set()
+
+    for raw_sym in symbols:
+        sym = raw_sym.strip().upper()
+        if not sym or sym in seen_syms:
+            continue
+        seen_syms.add(sym)
+        sym_reasons: list[str] = []
+
+        if match_symbols_in_text(text, [sym]):
+            sym_reasons.append(f"{sym}:exact_ticker")
+
+        profile = profiles.get(sym, {})
+        alias_hits = 0
+        for alias in profile.get("aliases", []):
+            if _term_in_text(text, alias):
+                sym_reasons.append(f"{sym}:alias({alias})")
+                alias_hits += 1
+                if alias_hits >= 2:
+                    break
+
+        if include_categories:
+            sym_cats = profile.get("categories", [])
+            if sym_cats:
+                cat_hits = match_categories_in_text(text, sym_cats, cat_kw)
+                for cat, kws in cat_hits.items():
+                    sym_reasons.append(f"{sym}:category({cat}:{kws[0]})")
+                    if cat not in seen_cats:
+                        seen_cats.add(cat)
+                        extra_categories.append(cat)
+
+        if sym_reasons:
+            matched_symbols.append(sym)
+            match_reasons.extend(sym_reasons)
+
+    return matched_symbols, extra_categories, match_reasons
 
 
 def _parse_rss_xml_with_fulltext(
@@ -589,9 +930,18 @@ class SubstackFeedProvider:
         self.config_path.write_text(json.dumps(raw, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         return new_cfg
 
+    def load_taxonomies(self) -> tuple[dict[str, dict[str, list[str]]], dict[str, list[str]]]:
+        """Load built-in symbol profiles and category keywords merged with optional JSON overrides."""
+        raw = self._read_raw_config()
+        symbol_profiles = merge_symbol_profiles(raw.get("symbol_profiles"))
+        category_keywords = merge_category_keywords(raw.get("category_keywords"))
+        return symbol_profiles, category_keywords
+
     def get_posts(
         self,
         symbols: list[str] | None = None,
+        categories: list[str] | None = None,
+        match_mode: str = "soft",
         query: str | None = None,
         lookback_days: int = 14,
         max_posts: int = 15,
@@ -600,6 +950,13 @@ class SubstackFeedProvider:
         feed_urls: list[str] | None = None,
     ) -> dict[str, Any]:
         """Fetch, filter, and sort recent posts across configured or ad-hoc Substack RSS feeds."""
+        mode = (match_mode or "soft").strip().lower()
+        if mode not in _VALID_MATCH_MODES:
+            raise ValueError(f"Unsupported match_mode {match_mode!r}; expected one of {_VALID_MATCH_MODES}.")
+
+        symbol_profiles, category_keywords = self.load_taxonomies()
+        norm_cats = _dedupe_strings(categories or [], lower=True)
+
         if feed_urls:
             feeds = [
                 SubstackFeedConfig(
@@ -618,6 +975,9 @@ class SubstackFeedProvider:
                 "feeds_configured": 0,
                 "feeds_fetched": 0,
                 "lookback_days": lookback_days,
+                "match_mode": mode,
+                "categories_filter": norm_cats,
+                "available_categories": sorted(category_keywords.keys()),
                 "posts": [],
                 "count": 0,
                 "errors": [],
@@ -627,7 +987,7 @@ class SubstackFeedProvider:
                 ),
             }
 
-        norm_syms = [s.strip().upper() for s in (symbols or []) if s and s.strip()]
+        norm_syms = _dedupe_strings([s.upper() for s in (symbols or []) if s and s.strip()])
         query_lower = (query or "").strip().lower()
         cutoff = (
             datetime.now(timezone.utc) - timedelta(days=int(lookback_days))
@@ -652,15 +1012,53 @@ class SubstackFeedProvider:
                 if cutoff is not None and dt is not None and dt < cutoff:
                     continue
                 searchable = f"{post.title}\n{full_text}"
+                all_cat_hits = match_categories_in_text(searchable, None, category_keywords, post_tags=post.tags)
+                post.matched_categories = list(all_cat_hits.keys())
+                reasons: list[str] = []
+
                 if norm_syms:
-                    hits = match_symbols_in_text(searchable, norm_syms)
-                    if not hits:
+                    if mode == "strict":
+                        hits = match_symbols_in_text(searchable, norm_syms)
+                        if not hits:
+                            continue
+                        post.matched_symbols = hits
+                        reasons.extend(f"{s}:exact_ticker" for s in hits)
+                    else:
+                        hits, extra_cats, sym_reasons = soft_match_symbols_in_text(
+                            searchable,
+                            norm_syms,
+                            include_categories=(mode == "broad"),
+                            symbol_profiles=symbol_profiles,
+                            category_keywords=category_keywords,
+                        )
+                        if not hits:
+                            continue
+                        post.matched_symbols = hits
+                        reasons.extend(sym_reasons)
+                        for cat in extra_cats:
+                            if cat not in post.matched_categories:
+                                post.matched_categories.append(cat)
+
+                if norm_cats:
+                    req_cat_hits = match_categories_in_text(
+                        searchable, norm_cats, category_keywords, post_tags=post.tags
+                    )
+                    if not req_cat_hits:
                         continue
-                    post.matched_symbols = hits
+                    for cat, kws in req_cat_hits.items():
+                        if cat not in post.matched_categories:
+                            post.matched_categories.append(cat)
+                        reasons.append(f"category:{cat}({kws[0]})")
+
                 if query_lower:
-                    q_blob = f"{post.title}\n{full_text}\n{post.feed_name}\n{' '.join(post.tags)}".lower()
+                    q_blob = (
+                        f"{post.title}\n{full_text}\n{post.feed_name}\n"
+                        f"{' '.join(post.tags)}\n{' '.join(post.matched_categories)}"
+                    ).lower()
                     if query_lower not in q_blob:
                         continue
+
+                post.match_reasons = reasons
                 sort_key = post.published_at or ""
                 matched_rows.append((sort_key, post.to_dict(include_excerpt=include_excerpt)))
 
@@ -672,6 +1070,9 @@ class SubstackFeedProvider:
             "feeds_configured": len(feeds),
             "feeds_fetched": feeds_fetched,
             "lookback_days": lookback_days,
+            "match_mode": mode,
+            "categories_filter": norm_cats,
+            "available_categories": sorted(category_keywords.keys()),
             "posts": posts_out,
             "count": len(posts_out),
             "errors": errors,
@@ -681,16 +1082,20 @@ class SubstackFeedProvider:
 def _format_posts_text(payload: dict[str, Any]) -> str:
     if payload.get("note"):
         return str(payload["note"])
+    mode_suffix = f", mode={payload['match_mode']}" if payload.get("match_mode") else ""
     lines = [
         f"Substack RSS: {payload['count']} post(s) from {payload['feeds_fetched']}/{payload['feeds_configured']} feed(s) "
-        f"(lookback={payload['lookback_days']}d)"
+        f"(lookback={payload['lookback_days']}d{mode_suffix})"
     ]
     for post in payload["posts"]:
         date_str = post.get("published_date") or "unknown-date"
         paywall = " [paywall-preview]" if post.get("is_likely_paywalled_preview") else ""
         syms = f" [tickers: {', '.join(post['matched_symbols'])}]" if post.get("matched_symbols") else ""
-        lines.append(f"\n- [{date_str}] {post['feed_name']} | {post['title']}{syms}{paywall}")
+        cats = f" [categories: {', '.join(post['matched_categories'])}]" if post.get("matched_categories") else ""
+        lines.append(f"\n- [{date_str}] {post['feed_name']} | {post['title']}{syms}{cats}{paywall}")
         lines.append(f"  {post['url']}")
+        if post.get("match_reasons"):
+            lines.append(f"  match: {', '.join(post['match_reasons'])}")
         preview = post.get("excerpt") or post.get("summary") or ""
         if preview:
             lines.append(f"  {preview}")
@@ -709,6 +1114,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--repo-root", default=None, help="Path to FriesTrader repository root.")
     parser.add_argument("--config", default=None, help="Override path to substack_feeds.json.")
     parser.add_argument("--list", action="store_true", help="List configured Substack feeds.")
+    parser.add_argument(
+        "--list-categories",
+        action="store_true",
+        help="List built-in and custom sector/topic categories and keywords.",
+    )
     parser.add_argument("--add", default=None, help="Add a Substack homepage, article URL, @handle, or /feed URL.")
     parser.add_argument("--name", default=None, help="Display name override when using --add.")
     parser.add_argument("--tags", default=None, help="Comma-separated tags when using --add (e.g. ai,semis).")
@@ -720,6 +1130,17 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Preview posts from one or more Substack URLs/handles without saving (repeatable).",
     )
     parser.add_argument("--symbols", default=None, help="Comma-separated tickers filter (e.g. AVGO,META,NVDA).")
+    parser.add_argument(
+        "--categories",
+        default=None,
+        help="Comma-separated sector/topic category filter (e.g. semiconductors,macro).",
+    )
+    parser.add_argument(
+        "--match-mode",
+        choices=_VALID_MATCH_MODES,
+        default="soft",
+        help="Ticker matching mode: soft (aliases, default), broad (aliases+sectors), strict (exact ticker).",
+    )
     parser.add_argument("--query", default=None, help="Case-insensitive keyword filter.")
     parser.add_argument("--days", type=int, default=14, help="Lookback window in days (default: 14).")
     parser.add_argument("--max-posts", type=int, default=15, help="Max posts to return (default: 15).")
@@ -753,6 +1174,27 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"Added Substack feed: {added.name} -> {added.feed_url}")
             return 0
 
+        if args.list_categories:
+            symbol_profiles, category_keywords = provider.load_taxonomies()
+            if args.json:
+                print(
+                    json.dumps(
+                        {
+                            "config_path": str(config_path),
+                            "categories": category_keywords,
+                            "symbol_profiles_count": len(symbol_profiles),
+                        },
+                        indent=2,
+                        ensure_ascii=False,
+                    )
+                )
+            else:
+                for cat in sorted(category_keywords.keys()):
+                    sample = ", ".join(category_keywords[cat][:8])
+                    extra = f" (+{len(category_keywords[cat]) - 8} more)" if len(category_keywords[cat]) > 8 else ""
+                    print(f"- {cat}: {sample}{extra}")
+            return 0
+
         if args.list:
             feeds = provider.load_feeds(include_disabled=True)
             if args.json:
@@ -767,10 +1209,13 @@ def main(argv: list[str] | None = None) -> int:
             return 0
 
         norm_syms = [s.strip().upper() for s in (args.symbols or "").split(",") if s.strip()] or None
+        norm_cats = [c.strip().lower() for c in (args.categories or "").split(",") if c.strip()] or None
         max_chars = args.max_chars if args.max_chars is not None else (1500 if args.json else 600)
         feed_urls = args.url or None
         payload = provider.get_posts(
             symbols=norm_syms,
+            categories=norm_cats,
+            match_mode=args.match_mode,
             query=args.query,
             lookback_days=args.days,
             max_posts=args.max_posts,

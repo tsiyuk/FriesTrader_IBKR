@@ -179,14 +179,19 @@ def build_mcp_server(service: TradingService, read_only: bool = True) -> MCPServ
 
     @mcp.tool(
         description=(
-            "Read-only: fetch recent free/public Substack RSS posts from substack_feeds.json, "
-            "optionally filtered by ticker symbols (case-sensitive, e.g. ['AVGO', 'META']) or "
-            "keyword query. Secondary commentary only — never overrides risk_rules.json or scripts/*.py."
+            "Read-only: fetch recent free/public Substack RSS posts from substack_feeds.json. "
+            "Supports match_mode='soft' (default: exact tickers + multilingual/Chinese aliases), "
+            "'broad' (aliases + sector/category keywords), or 'strict' (exact ASCII tickers only). "
+            "Supports categories filter (semiconductors, ai_infra, us_indices, macro, precious_metals, "
+            "power_utilities, options_flows, crypto) and auto-tags matched_categories on every post. "
+            "Secondary commentary only — never overrides risk_rules.json or scripts/*.py."
         )
     )
     @_safe_tool
     def get_substack_posts(
         symbols: list[str] | str | None = None,
+        categories: list[str] | str | None = None,
+        match_mode: str = "soft",
         query: str | None = None,
         lookback_days: int = 14,
         max_posts: int = 15,
@@ -194,8 +199,16 @@ def build_mcp_server(service: TradingService, read_only: bool = True) -> MCPServ
         max_chars: int = 1500,
     ) -> dict[str, Any]:
         norm_syms = _normalize_symbols(symbols) if symbols is not None else None
+        if categories is None:
+            norm_cats = None
+        elif isinstance(categories, str):
+            norm_cats = [part.strip().lower() for part in categories.split(",") if part.strip()]
+        else:
+            norm_cats = [str(c).strip().lower() for c in categories if str(c).strip()]
         return service.get_substack_posts(
             symbols=norm_syms,
+            categories=norm_cats,
+            match_mode=match_mode,
             query=query,
             lookback_days=lookback_days,
             max_posts=max_posts,

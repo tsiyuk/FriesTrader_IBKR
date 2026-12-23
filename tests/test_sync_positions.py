@@ -43,9 +43,10 @@ def test_seed_universe_and_risk_rules_match_snapshot() -> None:
 
     universe = json.loads((ROOT / "universe.json").read_text(encoding="utf-8"))
     by_name = {w["display_name"]: w["symbols"] for w in universe["watchlists"]}
-    assert set(EXPECTED_LONG_QTYS).issubset(set(by_name["FriesTrader"]))
-    assert len(by_name["FriesTrader"]) == 16
-    assert "ANT" in by_name["FriesTrader"]
+    expected_ft_subset = (set(EXPECTED_LONG_QTYS) - {"QQQM"}) | {"QQQ", "SOXX", "SPY", "ANT"}
+    assert expected_ft_subset.issubset(set(by_name["FriesTrader"]))
+    assert "QQQM" not in by_name["FriesTrader"]
+    assert len(by_name["FriesTrader"]) == 18
     assert "GOOGL" not in by_name["FriesTrader"]
     assert set(by_name["IBKR_Holdings"]) == set(EXPECTED_LONG_QTYS)
 

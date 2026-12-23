@@ -124,7 +124,12 @@ Track free Substack columns with stdlib-only RSS/Atom parsing (zero extra depend
 # Accepts homepage URL, /p/... article URL, @handle, or direct /feed URL
 friestrader-substack --add https://example.substack.com --tags ai,semis
 friestrader-substack --list
-friestrader-substack --symbols AVGO,META --days 30
+friestrader-substack --list-categories
+friestrader-substack --days 7 --max-posts 10
+# Multilingual soft match (default: tickers + Chinese/English aliases), broad (+ sector keywords), or strict
+friestrader-substack --symbols AAPL,QQQ,SOXX,SPY --match-mode soft --days 30
+friestrader-substack --symbols AVGO --match-mode broad --days 14
+friestrader-substack --categories semiconductors,macro --days 14
 ```
 
 ### 3a. Connect to Google Antigravity (AGY) — Recommended

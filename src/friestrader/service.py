@@ -289,6 +289,8 @@ class TradingService:
     def get_substack_posts(
         self,
         symbols: list[str] | None = None,
+        categories: list[str] | None = None,
+        match_mode: str = "soft",
         query: str | None = None,
         lookback_days: int = 14,
         max_posts: int = 15,
@@ -297,6 +299,8 @@ class TradingService:
     ) -> dict[str, Any]:
         return self.substack_provider.get_posts(
             symbols=symbols,
+            categories=categories,
+            match_mode=match_mode,
             query=query,
             lookback_days=lookback_days,
             max_posts=max_posts,

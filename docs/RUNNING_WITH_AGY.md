@@ -144,7 +144,12 @@ Track public Substack writers using stdlib-only RSS/Atom parsing (zero extra dep
 # Paste any homepage URL, /p/... article URL, @handle, or direct /feed URL
 friestrader-substack --add https://example.substack.com --tags ai,semis
 friestrader-substack --list
-friestrader-substack --symbols AVGO,META --days 30
+friestrader-substack --list-categories
+friestrader-substack --days 7 --max-posts 10
+# match-mode: soft (default: tickers + Chinese/English aliases), broad (+ sector keywords), strict (exact ticker)
+friestrader-substack --symbols AAPL,QQQ,SOXX,SPY --match-mode soft --days 30
+friestrader-substack --symbols AVGO --match-mode broad --days 14
+friestrader-substack --categories semiconductors,macro --days 14
 ```
 
-Configured feeds live in `substack_feeds.json` and are exposed to **Phase A** (and Phase B) via the read-only MCP tool **`get_substack_posts`**. Restart AGY Desktop once after pulling so MCP reloads the tool list.
+Configured feeds live in `substack_feeds.json` (which also accepts optional custom `symbol_profiles` and `category_keywords` overrides) and are exposed via the read-only MCP tool **`get_substack_posts`**. Phase A Step 3 calls `get_substack_posts(lookback_days=7, max_posts=10)` once per cycle for macro/sector commentary and counter-evidence (auto-tagged with `matched_categories`). Restart AGY Desktop once after pulling so MCP reloads the updated tool schema.

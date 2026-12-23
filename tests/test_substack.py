@@ -17,9 +17,11 @@ from friestrader.data.substack import (
     discover_rss_url_from_html,
     html_to_text,
     main as substack_main,
+    match_categories_in_text,
     match_symbols_in_text,
     normalize_substack_feed_url,
     parse_rss_xml,
+    soft_match_symbols_in_text,
 )
 from friestrader.mcp_server import build_mcp_server
 from friestrader.service import TradingService
@@ -296,4 +298,143 @@ def test_substack_read_more_paywall_and_subtitle_fallback() -> None:
     assert "Read more" not in posts[3].excerpt
     assert posts[3].excerpt.startswith("Macro liquidity thesis")
     assert posts[3].is_likely_paywalled_preview is False
+
+
+def test_multilingual_soft_and_broad_symbol_matching() -> None:
+    zh_text = "苹果走弱，纳指和QQQM承压，费半半导体反弹，金银也有资金避险。"
+    syms, extra_cats, reasons = soft_match_symbols_in_text(
+        zh_text, ["AAPL", "QQQ", "SOXX", "GLDM", "SLV", "AVGO"]
+    )
+    assert syms == ["AAPL", "QQQ", "SOXX", "GLDM", "SLV"]
+    assert extra_cats == []
+    assert "AAPL:alias(苹果)" in reasons
+    assert any(r.startswith("QQQ:alias(") for r in reasons)
+    assert "SOXX:alias(费半)" in reasons
+    assert "GLDM:alias(金银)" in reasons
+    assert "SLV:alias(金银)" in reasons
+    assert "AVGO" not in syms
+
+    # Lowercase English words must not trigger short uppercase tickers or AI acronyms
+    noise = "the ant climbed metadata and said nothing important"
+    noisy_syms, _cats, _reasons = soft_match_symbols_in_text(noise, ["ANT", "META", "AAPL"])
+    assert noisy_syms == []
+    assert match_categories_in_text(noise, ["ai_infra"], {"ai_infra": ["AI", "AI capex"]}) == {}
+
+    # Broad mode expands AVGO via semiconductors category keywords without naming Broadcom
+    broad_syms, broad_cats, broad_reasons = soft_match_symbols_in_text(
+        "今天费半和芯片板块反弹明显", ["AVGO", "ANT"], include_categories=True
+    )
+    assert broad_syms == ["AVGO"]
+    assert broad_cats == ["semiconductors"]
+    assert any(r.startswith("AVGO:category(semiconductors:") for r in broad_reasons)
+
+
+def test_category_filtering_custom_overrides_cli_and_mcp(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    now = datetime.now(timezone.utc)
+    xml_feed = f"""<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>Macro &amp; Chips</title>
+    <item>
+      <title>费半反弹与苹果走势</title>
+      <link>https://macrochips.substack.com/p/chips-apple</link>
+      <pubDate>{format_datetime(now - timedelta(hours=2))}</pubDate>
+      <description><![CDATA[<p>芯片板块出现资金回流，苹果仍压制纳指。</p>]]></description>
+    </item>
+    <item>
+      <title>美元流动性日历</title>
+      <link>https://macrochips.substack.com/p/liquidity</link>
+      <pubDate>{format_datetime(now - timedelta(hours=4))}</pubDate>
+      <description><![CDATA[<p>美联储开启短债购买，信用利差收窄，关注SOFR与自定义词量子计算。</p>]]></description>
+    </item>
+  </channel>
+</rss>
+"""
+    cfg_path = tmp_path / "substack_feeds.json"
+    cfg_path.write_text(
+        json.dumps(
+            {
+                "feeds": [
+                    {
+                        "name": "Macro & Chips",
+                        "url": "https://macrochips.substack.com/",
+                        "feed_url": "https://macrochips.substack.com/feed",
+                        "tags": ["macro"],
+                        "enabled": True,
+                    }
+                ],
+                "symbol_profiles": {
+                    "CUSTOM": {"aliases": ["量子计算"], "categories": ["quantum"]},
+                },
+                "category_keywords": {
+                    "quantum": ["量子计算"],
+                },
+            },
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+    provider = SubstackFeedProvider(cfg_path, fetcher=lambda url, timeout: xml_feed)
+
+    # Unfiltered pull still auto-tags matched_categories
+    unfiltered = provider.get_posts(lookback_days=7)
+    assert unfiltered["count"] == 2
+    assert "semiconductors" in unfiltered["posts"][0]["matched_categories"]
+    assert "us_indices" in unfiltered["posts"][0]["matched_categories"]
+    assert "macro" in unfiltered["posts"][1]["matched_categories"]
+    assert "quantum" in unfiltered["posts"][1]["matched_categories"]
+
+    # Soft vs strict vs broad matching
+    soft_aapl = provider.get_posts(symbols=["AAPL"], match_mode="soft", lookback_days=7)
+    assert [p["title"] for p in soft_aapl["posts"]] == ["费半反弹与苹果走势"]
+    strict_aapl = provider.get_posts(symbols=["AAPL"], match_mode="strict", lookback_days=7)
+    assert strict_aapl["count"] == 0
+    broad_avgo = provider.get_posts(symbols=["AVGO"], match_mode="broad", lookback_days=7)
+    assert [p["title"] for p in broad_avgo["posts"]] == ["费半反弹与苹果走势"]
+    assert any(r.startswith("AVGO:category(semiconductors:") for r in broad_avgo["posts"][0]["match_reasons"])
+
+    # Custom alias & category override
+    custom_sym = provider.get_posts(symbols=["CUSTOM"], match_mode="soft", lookback_days=7)
+    assert [p["title"] for p in custom_sym["posts"]] == ["美元流动性日历"]
+    cat_macro = provider.get_posts(categories=["macro"], lookback_days=7)
+    assert cat_macro["count"] == 2  # post 1 via feed tag 'macro', post 2 via liquidity keywords
+    cat_semi = provider.get_posts(categories=["semiconductors"], lookback_days=7)
+    assert [p["title"] for p in cat_semi["posts"]] == ["费半反弹与苹果走势"]
+
+    # CLI --list-categories
+    rc = substack_main(["--config", str(cfg_path), "--list-categories", "--json"])
+    assert rc == 0
+    cat_payload = json.loads(capsys.readouterr().out)
+    assert "semiconductors" in cat_payload["categories"]
+    assert "quantum" in cat_payload["categories"]
+
+    # Invalid match_mode raises ValueError
+    with pytest.raises(ValueError):
+        provider.get_posts(match_mode="fuzzy")
+
+    # MCP tool accepts categories (comma-separated string and list) and match_mode
+    (tmp_path / "risk_rules.json").write_text(
+        json.dumps({"account_number": "AUTO", "broker": {"provider": "mock", "environment": "paper"}}),
+        encoding="utf-8",
+    )
+    settings = Settings.load(repo_root=tmp_path, read_only_override=True)
+    service = TradingService(settings=settings, broker=MockBroker(settings), substack_provider=provider)
+    mcp = build_mcp_server(service=service, read_only=True)
+
+    async def _call() -> tuple[dict, dict, dict]:
+        r1 = await mcp.call_tool("get_substack_posts", {"symbols": "AAPL", "match_mode": "soft", "lookback_days": 7})
+        r2 = await mcp.call_tool("get_substack_posts", {"categories": "semiconductors,quantum", "lookback_days": 7})
+        r3 = await mcp.call_tool("get_substack_posts", {"categories": ["quantum"], "lookback_days": 7})
+        return (
+            json.loads(r1.content[0].text),
+            json.loads(r2.content[0].text),
+            json.loads(r3.content[0].text),
+        )
+
+    res_soft, res_cats_str, res_cats_list = asyncio.run(_call())
+    assert [p["title"] for p in res_soft["posts"]] == ["费半反弹与苹果走势"]
+    assert res_cats_str["count"] == 2
+    assert [p["title"] for p in res_cats_list["posts"]] == ["美元流动性日历"]
 
