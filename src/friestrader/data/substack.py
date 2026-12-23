@@ -233,11 +233,30 @@ def _truncate(text: str, limit: int) -> str:
     return text[: max(0, limit - 3)].rstrip() + "..."
 
 
+def _strip_read_more_tail(text: str) -> tuple[str, bool]:
+    stripped = (text or "").strip()
+    if not stripped:
+        return "", False
+    if stripped.lower() == "read more":
+        return "", True
+    lines = stripped.splitlines()
+    if lines and lines[-1].strip().lower() == "read more":
+        cleaned = "\n".join(lines[:-1]).strip()
+        return cleaned, True
+    return stripped, False
+
+
 def _detect_paywall_preview(full_text: str) -> bool:
-    if len(full_text) >= 600:
-        return False
-    lower = full_text.lower()
-    return any(phrase in lower for phrase in _PAYWALL_PHRASES)
+    cleaned, had_read_more = _strip_read_more_tail(full_text)
+    if had_read_more:
+        if len(cleaned) < 260:
+            return True
+        if len(cleaned) < 600 and (cleaned.endswith("…") or cleaned.endswith("...")):
+            return True
+    if len(cleaned) < 600:
+        lower = cleaned.lower()
+        return any(phrase in lower for phrase in _PAYWALL_PHRASES)
+    return False
 
 
 def match_symbols_in_text(text: str, symbols: list[str]) -> list[str]:
@@ -310,7 +329,9 @@ def _parse_rss_xml_with_fulltext(
                     content_raw = child.text
 
             desc_text = html_to_text(description_raw)
-            full_text = html_to_text(content_raw) if content_raw else desc_text
+            raw_content_text = html_to_text(content_raw) if content_raw else ""
+            cleaned_content, _had_rm = _strip_read_more_tail(raw_content_text)
+            full_text = cleaned_content if cleaned_content else desc_text
             summary = _truncate(desc_text or full_text, 400)
             excerpt = _truncate(full_text, clamped_max)
             dt = _parse_datetime(pub_raw)
@@ -326,7 +347,7 @@ def _parse_rss_xml_with_fulltext(
                 excerpt=excerpt,
                 tags=list(feed_tags),
                 matched_symbols=[],
-                is_likely_paywalled_preview=_detect_paywall_preview(full_text),
+                is_likely_paywalled_preview=_detect_paywall_preview(raw_content_text or desc_text),
             )
             items_out.append((post, full_text, dt))
         return effective_name, items_out
@@ -372,7 +393,9 @@ def _parse_rss_xml_with_fulltext(
                     content_raw = child.text
 
             desc_text = html_to_text(summary_raw)
-            full_text = html_to_text(content_raw) if content_raw else desc_text
+            raw_content_text = html_to_text(content_raw) if content_raw else ""
+            cleaned_content, _had_rm = _strip_read_more_tail(raw_content_text)
+            full_text = cleaned_content if cleaned_content else desc_text
             summary = _truncate(desc_text or full_text, 400)
             excerpt = _truncate(full_text, clamped_max)
             dt = _parse_datetime(pub_raw)
@@ -388,7 +411,7 @@ def _parse_rss_xml_with_fulltext(
                 excerpt=excerpt,
                 tags=list(feed_tags),
                 matched_symbols=[],
-                is_likely_paywalled_preview=_detect_paywall_preview(full_text),
+                is_likely_paywalled_preview=_detect_paywall_preview(raw_content_text or desc_text),
             )
             items_out.append((post, full_text, dt))
         return effective_name, items_out
@@ -690,7 +713,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--name", default=None, help="Display name override when using --add.")
     parser.add_argument("--tags", default=None, help="Comma-separated tags when using --add (e.g. ai,semis).")
     parser.add_argument("--no-verify", action="store_true", help="Skip HTTP/XML verification when using --add.")
-    parser.add_argument("--url", default=None, help="Preview posts from one Substack URL/handle without saving.")
+    parser.add_argument(
+        "--url",
+        action="append",
+        default=None,
+        help="Preview posts from one or more Substack URLs/handles without saving (repeatable).",
+    )
     parser.add_argument("--symbols", default=None, help="Comma-separated tickers filter (e.g. AVGO,META,NVDA).")
     parser.add_argument("--query", default=None, help="Case-insensitive keyword filter.")
     parser.add_argument("--days", type=int, default=14, help="Lookback window in days (default: 14).")
@@ -740,7 +768,7 @@ def main(argv: list[str] | None = None) -> int:
 
         norm_syms = [s.strip().upper() for s in (args.symbols or "").split(",") if s.strip()] or None
         max_chars = args.max_chars if args.max_chars is not None else (1500 if args.json else 600)
-        feed_urls = [args.url] if args.url else None
+        feed_urls = args.url or None
         payload = provider.get_posts(
             symbols=norm_syms,
             query=args.query,

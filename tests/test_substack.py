@@ -233,3 +233,67 @@ def test_cli_add_list_and_mcp_phase_a_integration(
     data = asyncio.run(_call())
     assert data["count"] == 1
     assert data["posts"][0]["matched_symbols"] == ["AVGO"]
+
+
+def test_substack_read_more_paywall_and_subtitle_fallback() -> None:
+    now = datetime.now(timezone.utc)
+    rich_text = " ".join(["Macro liquidity thesis remains constructive across rates."] * 14)
+    assert len(rich_text) >= 600
+    truncated_snippet = ("S" * 340) + "…"
+    rss_xml = f"""<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>Test Substack</title>
+    <item>
+      <title>Read-More Only Stub</title>
+      <link>https://example.substack.com/p/stub</link>
+      <pubDate>{format_datetime(now)}</pubDate>
+      <description><![CDATA[<p>Helpful subtitle preview for paid post.</p>]]></description>
+      <content:encoded><![CDATA[<p><a href="https://example.substack.com/p/stub">Read more</a></p>]]></content:encoded>
+    </item>
+    <item>
+      <title>Short Teaser</title>
+      <link>https://example.substack.com/p/teaser</link>
+      <pubDate>{format_datetime(now - timedelta(hours=1))}</pubDate>
+      <description><![CDATA[<p>Short teaser subtitle.</p>]]></description>
+      <content:encoded><![CDATA[<p>Key level reached on QQQ, full breakdown below.</p><p><a href="https://example.substack.com/p/teaser">Read more</a></p>]]></content:encoded>
+    </item>
+    <item>
+      <title>Ellipsis Truncated</title>
+      <link>https://example.substack.com/p/ellipsis</link>
+      <pubDate>{format_datetime(now - timedelta(hours=2))}</pubDate>
+      <description><![CDATA[<p>Recap subtitle.</p>]]></description>
+      <content:encoded><![CDATA[<p>{truncated_snippet}</p><p><a href="https://example.substack.com/p/ellipsis">Read more</a></p>]]></content:encoded>
+    </item>
+    <item>
+      <title>Rich Free Section</title>
+      <link>https://example.substack.com/p/rich</link>
+      <pubDate>{format_datetime(now - timedelta(hours=3))}</pubDate>
+      <description><![CDATA[<p>Long free analysis.</p>]]></description>
+      <content:encoded><![CDATA[<p>{rich_text}</p><p><a href="https://example.substack.com/p/rich">Read more</a></p>]]></content:encoded>
+    </item>
+  </channel>
+</rss>
+"""
+    _name, posts = parse_rss_xml(rss_xml, feed_name="", feed_url="https://example.substack.com/feed")
+    assert len(posts) == 4
+
+    # 1. Read-more-only content falls back to description subtitle and flags paywall preview
+    assert posts[0].excerpt == "Helpful subtitle preview for paid post."
+    assert posts[0].is_likely_paywalled_preview is True
+
+    # 2. Short teaser (<260 chars) strips trailing Read more and flags paywall preview
+    assert posts[1].excerpt == "Key level reached on QQQ, full breakdown below."
+    assert "Read more" not in posts[1].excerpt
+    assert posts[1].is_likely_paywalled_preview is True
+
+    # 3. Ellipsis-truncated snippet (<600 chars) strips Read more and flags paywall preview
+    assert posts[2].excerpt.endswith("…")
+    assert "Read more" not in posts[2].excerpt
+    assert posts[2].is_likely_paywalled_preview is True
+
+    # 4. Rich free section (>=600 chars) strips Read more and stays non-paywalled
+    assert "Read more" not in posts[3].excerpt
+    assert posts[3].excerpt.startswith("Macro liquidity thesis")
+    assert posts[3].is_likely_paywalled_preview is False
+

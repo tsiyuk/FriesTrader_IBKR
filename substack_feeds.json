@@ -1,4 +1,49 @@
 {
   "note": "Configure free/public Substack publications here. Paste any homepage URL (https://example.substack.com), article URL (https://example.substack.com/p/...), @handle, or direct /feed URL; FriesTrader automatically resolves the RSS feed.",
-  "feeds": []
+  "feeds": [
+    {
+      "name": "Frank's Substack",
+      "url": "https://franktrading.substack.com/",
+      "feed_url": "https://franktrading.substack.com/feed",
+      "tags": [
+        "macro",
+        "commodities",
+        "recap"
+      ],
+      "enabled": true
+    },
+    {
+      "name": "美股自由之路",
+      "url": "https://yur1785727.substack.com/",
+      "feed_url": "https://yur1785727.substack.com/feed",
+      "tags": [
+        "us-equities",
+        "indices",
+        "technical"
+      ],
+      "enabled": true
+    },
+    {
+      "name": "Mikasa",
+      "url": "https://mikasatrading.substack.com/",
+      "feed_url": "https://mikasatrading.substack.com/feed",
+      "tags": [
+        "nasdaq",
+        "options",
+        "btc"
+      ],
+      "enabled": true
+    },
+    {
+      "name": "本杰明乌萨奇's Substack",
+      "url": "https://benjaminusagi267.substack.com/",
+      "feed_url": "https://benjaminusagi267.substack.com/feed",
+      "tags": [
+        "liquidity",
+        "macro",
+        "rates"
+      ],
+      "enabled": true
+    }
+  ]
 }
