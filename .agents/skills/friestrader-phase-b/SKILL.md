@@ -26,13 +26,13 @@ Performs **Steps 0 and 4–9** of [PHASE_B_TASK.md](../../../PHASE_B_TASK.md).
    - Read [risk_rules.json](../../../risk_rules.json), `pending_proposals.jsonl`, and `trade_log.jsonl` fresh from disk.
    - Enforce `proposal_date` idempotency and compute distinct `cycle_summary` `dry_run` date count.
 3. **Classify & enforce sell-side risk (Steps 4–6):**
-   - Snapshot `get_equity_positions`, run `early_exit_guard` on `exit_existing`, run `stop_loss.py`, `take_profit.py`, and `conviction_trim.py`.
+   - Snapshot `get_equity_positions`, run `early_exit_guard` on `exit_existing`, run `stop_loss.py`, `take_profit.py`, and `conviction_trim.py` (computing `target_size = position_sizing.conviction_tier_pct[conviction] * total_value` fresh from `risk_rules.json`, defaulting to `0.20/0.12/0.06` if absent).
    - Execute any triggered sells in Step 6 priority order via `review_equity_order` -> live-order gate -> `place_equity_order` (with deterministic `uuid5` `ref_id`) -> `get_equity_orders` confirmation.
    - Re-pull `get_portfolio` and `get_equity_positions` after Step 6 sells.
 4. **Enforce buy-side gate, ranking, sizing & execution (Steps 7–8):**
    - Run Monday weekend-gap news check if `is_monday` is true.
    - Run `entry_gate.py` per candidate using `get_earnings_results`'s deterministic `trading_days_to_next_earnings` (or `python -m friestrader.clock --trading-days-to <date>`) instead of counting trading days by hand, and run `pnl_pct.py` for daily/weekly drawdown halt checks.
-   - Pipe candidates through `rank_candidates.py | position_sizing.py` verbatim.
+   - Pipe candidates through `rank_candidates.py | position_sizing.py` verbatim, passing `--conviction-pct` from `broker_health.conviction_pct_arg` (or `risk_rules.json` `position_sizing.conviction_tier_pct` read fresh; defaults `"high:0.20,medium:0.12,low:0.06"`).
    - Execute approved buys via `review_equity_order` -> live-order gate -> `place_equity_order` -> `get_equity_orders`. Handle `INSUFFICIENT_FOR_WHOLE_SHARE` alerts verbatim as rejected (`"placed": false`).
 5. **Log & verify (Step 9):**
    - Append all stage entries and one final `cycle_summary` line to `trade_log.jsonl`.

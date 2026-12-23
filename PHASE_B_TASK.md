@@ -198,8 +198,9 @@ period, not a top-up).
 
 Skip entirely if `risk_rules.json`'s `conviction_trim.enabled` is `false`.
 Otherwise, for every **held** position, using this cycle's fresh
-`conviction` and `target_size` (from the same inputs gathered for Step
-7's priority-order ranking — pull those first if not yet available),
+`conviction` and `target_size` (`position_sizing.conviction_tier_pct[conviction] * total_value`,
+read fresh from `risk_rules.json`; defaults `high: 0.20, medium: 0.12, low: 0.06`
+if absent — same inputs gathered for Step 7's priority-order ranking),
 look back through this symbol's `risk_check` entries in `trade_log.jsonl`,
 most recent first, and count consecutive entries (not including this
 cycle, and not crossing back over a prior full exit to zero) where
@@ -574,7 +575,7 @@ and `concurrent_positions_start` (the `open_slots` computation above).
 
 Rank the candidates, then size them — pipe the candidate list (a JSON
 array) through both scripts in sequence (directly chainable):
-`python3 scripts/rank_candidates.py | python3 scripts/position_sizing.py --total-value <total_value> --cash-start <cash> --concurrent-positions-start <concurrent_positions_start> [--entries-halted] --max-position-pct <position_sizing.max_position_pct_of_account> --max-concurrent-positions <position_sizing.max_concurrent_positions> --min-cash-buffer-pct <position_sizing.min_cash_buffer_pct> --min-top-up-usd <position_sizing.min_top_up_usd> --min-top-up-pct-of-target <position_sizing.min_top_up_pct_of_target> --conviction-pct "high:0.20,medium:0.12,low:0.06"`
+`python3 scripts/rank_candidates.py | python3 scripts/position_sizing.py --total-value <total_value> --cash-start <cash> --concurrent-positions-start <concurrent_positions_start> [--entries-halted] --max-position-pct <position_sizing.max_position_pct_of_account> --max-concurrent-positions <position_sizing.max_concurrent_positions> --min-cash-buffer-pct <position_sizing.min_cash_buffer_pct> --min-top-up-usd <position_sizing.min_top_up_usd> --min-top-up-pct-of-target <position_sizing.min_top_up_pct_of_target> --conviction-pct "high:<position_sizing.conviction_tier_pct.high>,medium:<position_sizing.conviction_tier_pct.medium>,low:<position_sizing.conviction_tier_pct.low>"` (or pass `broker_health.conviction_pct_arg` verbatim; defaults `high:0.20,medium:0.12,low:0.06` if absent)
 `rank_candidates.py` sorts by conviction tier first (`high` before
 `medium` before `low`), then `risk_flags` count ascending within a
 tier (a missing `risk_flags` field sorts last, treated as worst

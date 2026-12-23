@@ -14,6 +14,9 @@
     "limit_collar_bps": 30,
     "use_local_watchlist_fallback": true,
     "use_data_provider_fallback": true,
+    "paper_capital_usd": 30000,
+    "paper_broker_initial_cash_usd": 1000000,
+    "paper_capital_note": "Paper-only virtual capital budget in USD (strictly ignored in live environment). Subtracts (paper_broker_initial_cash_usd - paper_capital_usd) from raw broker cash/total_value in get_portfolio() so Moomoo's fixed $1M paper account behaves like a realistic $30,000 account across position_sizing.py, pnl_pct.py, and pre-trade cash checks. Set to null (or FRIESTRADER_PAPER_CAPITAL_USD=0) to use the raw broker balance.",
     "note": "provider selects a registered BrokerAdapter (moomoo, mock, or future adapters such as ibkr, webull, longbridge, alpaca). environment must be 'paper' or 'live' and match FRIESTRADER_ENV if set."
   },
 
@@ -58,6 +61,12 @@
 
   "position_sizing": {
     "max_position_pct_of_account": 0.20,
+    "conviction_tier_pct": {
+      "high": 0.20,
+      "medium": 0.12,
+      "low": 0.06
+    },
+    "conviction_tier_pct_note": "Configurable target position size per conviction tier as a fraction of total_value (passed to scripts/position_sizing.py --conviction-pct and used as target_size for scripts/conviction_trim.py). Must stay <= max_position_pct_of_account. At $30,000 paper_capital_usd, default 0.20/0.12/0.06 = $6,000 / $3,600 / $1,800; change these fractions or paper_capital_usd anytime without editing scripts/*.py.",
     "max_concurrent_positions": 12,
     "min_cash_buffer_pct": 0.10,
     "min_top_up_usd": 5.00,

@@ -55,6 +55,12 @@ def test_seed_universe_and_risk_rules_match_snapshot() -> None:
     assert rules["position_sizing"]["max_concurrent_positions"] == 12
     assert rules["execution"]["mode"] == "dry_run"
     assert rules["broker"]["environment"] == "paper"
+    assert rules["broker"]["paper_capital_usd"] == 30000
+    assert rules["position_sizing"]["conviction_tier_pct"] == {
+        "high": 0.20,
+        "medium": 0.12,
+        "low": 0.06,
+    }
 
 
 def test_compute_sync_plan_subtracts_held_and_pending_buy_orders() -> None:

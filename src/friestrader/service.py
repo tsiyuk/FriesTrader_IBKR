@@ -6,7 +6,12 @@ from datetime import date, timedelta
 from typing import Any
 
 from friestrader.brokers.base import BrokerAdapter
-from friestrader.config import Settings
+from friestrader.config import (
+    Settings,
+    format_conviction_pct_arg,
+    resolve_conviction_tier_pct,
+    resolve_paper_capital_settings,
+)
 from friestrader.data.base import MarketDataProvider
 from friestrader.data.local_universe import LocalUniverseProvider
 from friestrader.data.pnl_fallback import LocalTradeLogPnLProvider
@@ -75,15 +80,22 @@ class TradingService:
 
     def broker_health(self) -> dict[str, Any]:
         health = self.broker.health_check()
+        risk_rules = self.settings.reload_risk_rules()
         health.setdefault("broker", self.broker.name)
         health.setdefault("environment", self.settings.broker.environment)
         health.setdefault("read_only", self.settings.safety.read_only)
-        health["execution_mode"] = (
-            self.settings.reload_risk_rules().get("execution", {}).get("mode", "dry_run")
-        )
+        health["execution_mode"] = risk_rules.get("execution", {}).get("mode", "dry_run")
         health["dry_run_cycles"] = count_dry_run_cycles(self.settings.trade_log_path)
         health["use_local_watchlist_fallback"] = self.settings.broker.use_local_watchlist_fallback
         health["use_data_provider_fallback"] = self.settings.broker.use_data_provider_fallback
+        paper_cap, _init_cash = resolve_paper_capital_settings(
+            risk_rules=risk_rules,
+            broker_name=self.broker.name,
+            environment=self.settings.broker.environment,
+        )
+        health["paper_capital_usd"] = paper_cap
+        health["conviction_tier_pct"] = resolve_conviction_tier_pct(risk_rules)
+        health["conviction_pct_arg"] = format_conviction_pct_arg(risk_rules)
         return health
 
     def get_watchlists(self) -> list[Watchlist]:
@@ -311,8 +323,56 @@ class TradingService:
     def get_equity_positions(self, account_number: str | None = None) -> list[Position]:
         return self.broker.get_equity_positions(account_number=account_number)
 
+    def _apply_paper_capital_budget(self, portfolio: Portfolio) -> Portfolio:
+        risk_rules = self.settings.reload_risk_rules()
+        if (
+            self.settings.broker.environment.strip().lower() != "paper"
+            or portfolio.environment.strip().lower() != "paper"
+        ):
+            return portfolio
+
+        paper_cap, initial_cash = resolve_paper_capital_settings(
+            risk_rules=risk_rules,
+            broker_name=self.broker.name,
+            environment=self.settings.broker.environment,
+        )
+        if paper_cap is None:
+            return portfolio
+
+        if initial_cash is not None:
+            offset = max(0.0, float(initial_cash) - float(paper_cap))
+        else:
+            offset = max(0.0, float(portfolio.total_value) - float(paper_cap))
+        if offset <= 0.0:
+            return portfolio
+
+        raw_total = float(portfolio.total_value)
+        raw_cash = float(portfolio.cash)
+        adj_cash = round(max(0.0, raw_cash - offset), 2)
+        adj_total = round(max(float(portfolio.equity_value), raw_total - offset), 2)
+        if portfolio.buying_power is not None:
+            adj_bp = round(max(0.0, min(float(portfolio.buying_power) - offset, adj_cash)), 2)
+        else:
+            adj_bp = adj_cash
+
+        return Portfolio(
+            account_number=portfolio.account_number,
+            broker=portfolio.broker,
+            environment=portfolio.environment,
+            currency=portfolio.currency,
+            total_value=adj_total,
+            equity_value=portfolio.equity_value,
+            cash=adj_cash,
+            buying_power=adj_bp,
+            unrealized_pnl=portfolio.unrealized_pnl,
+            realized_pnl=portfolio.realized_pnl,
+            paper_capital_usd=round(float(paper_cap), 2),
+            raw_total_value=round(raw_total, 2),
+            raw_cash=round(raw_cash, 2),
+        )
+
     def get_portfolio(self, account_number: str | None = None) -> Portfolio:
-        return self.broker.get_portfolio(account_number=account_number)
+        return self._apply_paper_capital_budget(self.broker.get_portfolio(account_number=account_number))
 
     def get_realized_pnl(self, span: str = "all", account_number: str | None = None) -> RealizedPnL:
         if self.broker.capabilities.supports_realized_pnl:
@@ -381,13 +441,29 @@ class TradingService:
                 )
             )
 
-        blocking = any(c.severity == "blocking" for c in checks)
         notional = (
             round(resolved_qty * estimated_price, 2)
             if (resolved_qty > 0 and estimated_price is not None and estimated_price > 0)
             else None
         )
-        portfolio = self.broker.get_portfolio(account_number=request.account_number)
+        portfolio = self.get_portfolio(account_number=request.account_number)
+        if (
+            request.side.strip().lower() == "buy"
+            and portfolio.paper_capital_usd is not None
+            and notional is not None
+            and notional > portfolio.cash
+        ):
+            checks.append(
+                OrderCheck(
+                    code="INSUFFICIENT_PAPER_BUDGET",
+                    severity="blocking",
+                    message=(
+                        f"Estimated buy notional ${notional:.2f} exceeds remaining paper capital cash "
+                        f"${portfolio.cash:.2f} (paper_capital_usd=${portfolio.paper_capital_usd:.2f})."
+                    ),
+                )
+            )
+        blocking = any(c.severity == "blocking" for c in checks)
         return OrderReviewResult(
             symbol=request.symbol.strip().upper(),
             side=request.side.strip().lower(),

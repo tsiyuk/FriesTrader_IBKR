@@ -71,6 +71,85 @@ def load_dotenv_if_present(dotenv_path: Path) -> None:
             os.environ[key] = value
 
 
+_DEFAULT_CONVICTION_TIER_PCT: dict[str, float] = {
+    "high": 0.20,
+    "medium": 0.12,
+    "low": 0.06,
+}
+
+
+def _parse_optional_positive_float(value: Any, default: float | None = None) -> float | None:
+    if value is None:
+        return default
+    if isinstance(value, bool):
+        return None
+    text = str(value).strip().lower()
+    if text in {"", "none", "null", "off", "false", "0"}:
+        return None
+    try:
+        parsed = float(value)
+    except (TypeError, ValueError):
+        return default
+    return parsed if parsed > 0 else None
+
+
+def resolve_paper_capital_settings(
+    risk_rules: dict[str, Any],
+    broker_name: str,
+    environment: str,
+) -> tuple[float | None, float | None]:
+    """Return (paper_capital_usd, initial_cash_usd) strictly for paper env; (None, None) in live."""
+    if (environment or "").strip().lower() != "paper":
+        return None, None
+
+    broker_block = risk_rules.get("broker", {}) if isinstance(risk_rules, dict) else {}
+    if not isinstance(broker_block, dict):
+        broker_block = {}
+
+    env_cap = os.environ.get("FRIESTRADER_PAPER_CAPITAL_USD")
+    if env_cap is not None and env_cap.strip() != "":
+        paper_cap = _parse_optional_positive_float(env_cap, None)
+    else:
+        paper_cap = _parse_optional_positive_float(broker_block.get("paper_capital_usd"), None)
+
+    if paper_cap is None:
+        return None, None
+
+    env_init = os.environ.get("FRIESTRADER_PAPER_BROKER_INITIAL_CASH_USD")
+    if env_init is not None and env_init.strip() != "":
+        initial_cash = _parse_optional_positive_float(env_init, None)
+    elif (broker_name or "").strip().lower() == "mock":
+        initial_cash = 100_000.0
+    else:
+        initial_cash = _parse_optional_positive_float(broker_block.get("paper_broker_initial_cash_usd"), None)
+
+    return paper_cap, initial_cash
+
+
+def resolve_conviction_tier_pct(risk_rules: dict[str, Any]) -> dict[str, float]:
+    """Return configurable conviction-tier target fractions with safe defaults."""
+    ps_block = risk_rules.get("position_sizing", {}) if isinstance(risk_rules, dict) else {}
+    raw_map = ps_block.get("conviction_tier_pct", {}) if isinstance(ps_block, dict) else {}
+    if not isinstance(raw_map, dict):
+        raw_map = {}
+
+    resolved: dict[str, float] = {}
+    for tier, fallback in _DEFAULT_CONVICTION_TIER_PCT.items():
+        val = _parse_optional_positive_float(raw_map.get(tier), fallback)
+        resolved[tier] = val if val is not None else fallback
+    return resolved
+
+
+def format_conviction_pct_arg(risk_rules: dict[str, Any]) -> str:
+    """Format conviction_tier_pct as --conviction-pct argument string for position_sizing.py."""
+    tiers = resolve_conviction_tier_pct(risk_rules)
+
+    def _fmt(v: float) -> str:
+        return f"{v:.6f}".rstrip("0").rstrip(".") or "0"
+
+    return f"high:{_fmt(tiers['high'])},medium:{_fmt(tiers['medium'])},low:{_fmt(tiers['low'])}"
+
+
 @dataclass(slots=True)
 class BrokerConfig:
     provider: str = "moomoo"
@@ -82,6 +161,8 @@ class BrokerConfig:
     default_order_type: str = "market"
     limit_collar_bps: int = 30
     max_order_usd: float | None = None
+    paper_capital_usd: float | None = None
+    paper_broker_initial_cash_usd: float | None = None
     use_local_watchlist_fallback: bool = True
     use_data_provider_fallback: bool = True
     moomoo_host: str = "127.0.0.1"
@@ -200,6 +281,12 @@ class Settings:
         moomoo_unlock_password = os.environ.get("MOOMOO_UNLOCK_PASSWORD") or None
         moomoo_unlock_password_md5 = os.environ.get("MOOMOO_UNLOCK_PASSWORD_MD5") or None
 
+        paper_capital_usd, paper_broker_initial_cash_usd = resolve_paper_capital_settings(
+            risk_rules=risk_rules,
+            broker_name=provider,
+            environment=effective_env,
+        )
+
         broker_cfg = BrokerConfig(
             provider=provider,
             environment=effective_env,
@@ -210,6 +297,8 @@ class Settings:
             default_order_type=default_order_type,
             limit_collar_bps=limit_collar_bps,
             max_order_usd=max_order_usd,
+            paper_capital_usd=paper_capital_usd,
+            paper_broker_initial_cash_usd=paper_broker_initial_cash_usd,
             use_local_watchlist_fallback=use_local_watchlist_fallback,
             use_data_provider_fallback=use_data_provider_fallback,
             moomoo_host=moomoo_host,

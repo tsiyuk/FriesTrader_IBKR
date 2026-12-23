@@ -153,3 +153,13 @@ friestrader-substack --categories semiconductors,macro --days 14
 ```
 
 Configured feeds live in `substack_feeds.json` (which also accepts optional custom `symbol_profiles` and `category_keywords` overrides) and are exposed via the read-only MCP tool **`get_substack_posts`**. Phase A Step 3 calls `get_substack_posts(lookback_days=7, max_posts=10)` once per cycle for macro/sector commentary and counter-evidence (auto-tagged with `matched_categories`). Restart AGY Desktop once after pulling so MCP reloads the updated tool schema.
+
+---
+
+## Paper Capital Budget & Configurable Conviction Sizing (`risk_rules.json`)
+
+Moomoo's standard US paper account starts with a fixed `$1,000,000` virtual balance. To simulate a smaller account without modifying `scripts/*.py`, configure `risk_rules.json` (reloaded fresh on every MCP call, no restart needed):
+
+- **`broker.paper_capital_usd`** (default `30000`, strictly ignored when `environment == "live"`): subtracts `(paper_broker_initial_cash_usd - paper_capital_usd)` from raw broker cash/total value inside `get_portfolio()`. Set to `null` (or env `FRIESTRADER_PAPER_CAPITAL_USD=0`) to use raw broker balance. `FRIESTRADER_PAPER_CAPITAL_USD` and `FRIESTRADER_PAPER_BROKER_INITIAL_CASH_USD` can override the JSON values.
+- **`position_sizing.conviction_tier_pct`** (default `{"high": 0.20, "medium": 0.12, "low": 0.06}`): passed verbatim to `scripts/position_sizing.py --conviction-pct` via `broker_health.conviction_pct_arg` and used as `target_size` in `scripts/conviction_trim.py`. At `$30,000`, defaults yield `$6,000 / $3,600 / $1,800`; to target ~`$4,000 / $2,400 / $1,200` on `$30,000`, set `{"high": 0.1333, "medium": 0.08, "low": 0.04}`.
+

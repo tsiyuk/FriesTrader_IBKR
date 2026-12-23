@@ -60,10 +60,15 @@ def main(argv: list[str] | None = None) -> int:
 
         try:
             portfolio = service.get_portfolio()
+            cap_note = (
+                f" (paper_cap=${portfolio.paper_capital_usd:,.2f}, raw_broker=${portfolio.raw_total_value:,.2f})"
+                if portfolio.paper_capital_usd is not None and portfolio.raw_total_value is not None
+                else ""
+            )
             print(
                 f"[2/8] portfolio: total=${portfolio.total_value:,.2f} "
                 f"equity=${portfolio.equity_value:,.2f} cash=${portfolio.cash:,.2f} "
-                f"currency={portfolio.currency}"
+                f"currency={portfolio.currency}{cap_note}"
             )
         except Exception as exc:
             failures.append(f"get_portfolio failed: {exc}")

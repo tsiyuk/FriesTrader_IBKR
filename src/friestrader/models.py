@@ -192,9 +192,17 @@ class Portfolio:
     buying_power: float | None = None
     unrealized_pnl: float | None = None
     realized_pnl: float | None = None
+    paper_capital_usd: float | None = None
+    raw_total_value: float | None = None
+    raw_cash: float | None = None
 
     def to_dict(self) -> dict[str, Any]:
-        return asdict(self)
+        data = asdict(self)
+        if self.paper_capital_usd is None:
+            data.pop("paper_capital_usd", None)
+            data.pop("raw_total_value", None)
+            data.pop("raw_cash", None)
+        return data
 
 
 @dataclass(slots=True)
