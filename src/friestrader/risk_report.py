@@ -12,7 +12,11 @@ from pathlib import Path
 from typing import Any
 
 from friestrader.brokers.registry import create_broker
-from friestrader.config import Settings
+from friestrader.config import (
+    Settings,
+    resolve_conviction_tier_pct,
+    resolve_paper_capital_settings,
+)
 from friestrader.models import FriesTraderError, HistoricalBar
 from friestrader.service import TradingService
 from friestrader.sync_positions import load_seed_positions
@@ -20,6 +24,161 @@ from friestrader.sync_positions import load_seed_positions
 
 class MissingQuantDependencyError(FriesTraderError):
     """Raised when the optional quant-trading-math (qtmath) package is not installed."""
+
+
+def compute_volatility_target_sizing(
+    assets: list[dict[str, Any]],
+    account_budget_usd: float,
+    conviction_tier_pct: dict[str, float] | None = None,
+    max_position_pct: float = 0.20,
+    ref_vol_annual: float = 0.30,
+    min_vol_scale: float = 0.20,
+    max_vol_scale: float = 1.25,
+    buffer_pct: float = 0.10,
+) -> dict[str, Any]:
+    """Compute Rob Carver-style volatility-targeted position sizes alongside fixed conviction tiers."""
+    if account_budget_usd <= 0:
+        raise ValueError(f"account_budget_usd must be > 0, got {account_budget_usd}")
+    if ref_vol_annual <= 0:
+        raise ValueError(f"ref_vol_annual must be > 0, got {ref_vol_annual}")
+    if not 0.0 < max_position_pct <= 1.0:
+        raise ValueError(f"max_position_pct must be in (0, 1], got {max_position_pct}")
+
+    tiers = {
+        "high": float((conviction_tier_pct or {}).get("high", 0.20)),
+        "medium": float((conviction_tier_pct or {}).get("medium", 0.12)),
+        "low": float((conviction_tier_pct or {}).get("low", 0.06)),
+    }
+    sqrt_252 = math.sqrt(252.0)
+    rows: list[dict[str, Any]] = []
+
+    for row in assets:
+        sym = str(row["symbol"])
+        ann_vol = float(row["annualized_vol"])
+        current_mv = float(row.get("market_value_usd", 0.0))
+        raw_scale = (ref_vol_annual / ann_vol) if ann_vol > 0 else 1.0
+        vol_scale = max(min_vol_scale, min(max_vol_scale, raw_scale))
+
+        fixed_pct: dict[str, float] = {}
+        fixed_usd: dict[str, float] = {}
+        vol_pct: dict[str, float] = {}
+        vol_usd: dict[str, float] = {}
+        for tier_name in ("high", "medium", "low"):
+            t_pct = tiers[tier_name]
+            fixed_pct[tier_name] = round(t_pct, 6)
+            fixed_usd[tier_name] = round(account_budget_usd * t_pct, 2)
+            scaled_pct = min(max_position_pct, t_pct * vol_scale)
+            vol_pct[tier_name] = round(scaled_pct, 6)
+            vol_usd[tier_name] = round(account_budget_usd * scaled_pct, 2)
+
+        daily_vol = ann_vol / sqrt_252
+        fixed_med_usd = fixed_usd["medium"]
+        vol_med_usd = vol_usd["medium"]
+        daily_1sigma_fixed_med_usd = round(fixed_med_usd * daily_vol, 2)
+        daily_1sigma_vol_med_usd = round(vol_med_usd * daily_vol, 2)
+
+        diff_usd = round(vol_med_usd - current_mv, 2)
+        diff_pct = (abs(diff_usd) / vol_med_usd) if vol_med_usd > 0 else 0.0
+        if diff_pct <= buffer_pct:
+            buffer_action = "HOLD(buf)"
+        elif diff_usd > 0:
+            buffer_action = "ADD"
+        else:
+            buffer_action = "TRIM"
+
+        rows.append(
+            {
+                "symbol": sym,
+                "market_value_usd": round(current_mv, 2),
+                "annualized_vol": round(ann_vol, 6),
+                "vol_scale": round(vol_scale, 4),
+                "raw_vol_scale": round(raw_scale, 4),
+                "fixed_pct": fixed_pct,
+                "fixed_usd": fixed_usd,
+                "vol_target_pct": vol_pct,
+                "vol_target_usd": vol_usd,
+                "daily_1sigma_fixed_med_usd": daily_1sigma_fixed_med_usd,
+                "daily_1sigma_vol_med_usd": daily_1sigma_vol_med_usd,
+                "diff_vs_current_usd": diff_usd,
+                "diff_vs_target_pct": round(diff_pct, 4),
+                "buffer_action": buffer_action,
+            }
+        )
+
+    return {
+        "account_budget_usd": round(float(account_budget_usd), 2),
+        "ref_vol_annual": round(float(ref_vol_annual), 6),
+        "max_position_pct": round(float(max_position_pct), 6),
+        "min_vol_scale": round(float(min_vol_scale), 4),
+        "max_vol_scale": round(float(max_vol_scale), 4),
+        "buffer_pct": round(float(buffer_pct), 4),
+        "conviction_tier_pct": tiers,
+        "rows": rows,
+    }
+
+
+def classify_vix_term_structure(
+    vix: float,
+    vix3m: float,
+    as_of_date: str | None = None,
+) -> dict[str, Any]:
+    """Classify VIX / VIX3M term structure into tail-risk regimes."""
+    if not math.isfinite(vix) or vix <= 0:
+        raise ValueError(f"vix must be positive, got {vix}")
+    if not math.isfinite(vix3m) or vix3m <= 0:
+        raise ValueError(f"vix3m must be positive, got {vix3m}")
+
+    ratio = round(vix / vix3m, 4)
+    if ratio < 0.90:
+        regime = "calm_contango"
+        summary = "Calm contango (<0.90): normal risk-on; tail hedges relatively cheap"
+    elif ratio < 1.00:
+        regime = "normal_contango"
+        summary = "Normal contango (0.90-1.00): watchful"
+    elif ratio < 1.10:
+        regime = "inverted_stress"
+        summary = "Inverted backwardation (1.00-1.10): elevated near-term market stress"
+    else:
+        regime = "panic_inversion"
+        summary = "Panic backwardation (>=1.10): acute tail-risk / hedge-monetization zone"
+
+    return {
+        "available": True,
+        "as_of_date": as_of_date,
+        "vix": round(float(vix), 2),
+        "vix3m": round(float(vix3m), 2),
+        "vix_vix3m_ratio": ratio,
+        "spread": round(float(vix - vix3m), 2),
+        "regime": regime,
+        "summary": summary,
+    }
+
+
+def fetch_vix_term_structure() -> dict[str, Any]:
+    """Best-effort read-only fetch of ^VIX and ^VIX3M via yfinance (never raises)."""
+    try:
+        import yfinance as yf  # type: ignore[import-not-found]
+
+        vix_hist = yf.Ticker("^VIX").history(period="10d")
+        vix3m_hist = yf.Ticker("^VIX3M").history(period="10d")
+        if vix_hist is None or vix_hist.empty or vix3m_hist is None or vix3m_hist.empty:
+            return {"available": False, "note": "VIX term structure unavailable (empty ^VIX/^VIX3M history)"}
+
+        vix_map = {str(idx)[:10]: float(val) for idx, val in vix_hist["Close"].dropna().items() if float(val) > 0}
+        vix3m_map = {str(idx)[:10]: float(val) for idx, val in vix3m_hist["Close"].dropna().items() if float(val) > 0}
+        if not vix_map or not vix3m_map:
+            return {"available": False, "note": "VIX term structure unavailable (no positive close prices)"}
+
+        common = sorted(set(vix_map.keys()) & set(vix3m_map.keys()))
+        if common:
+            as_of = common[-1]
+            return classify_vix_term_structure(vix_map[as_of], vix3m_map[as_of], as_of_date=as_of)
+
+        vix_date = sorted(vix_map.keys())[-1]
+        vix3m_date = sorted(vix3m_map.keys())[-1]
+        return classify_vix_term_structure(vix_map[vix_date], vix3m_map[vix3m_date], as_of_date=vix_date)
+    except Exception as exc:
+        return {"available": False, "note": f"VIX term structure unavailable ({exc})"}
 
 
 def _load_qtmath() -> dict[str, Any]:
@@ -182,6 +341,12 @@ def compute_portfolio_risk_report(
     daily_loss_limit_pct: float | None = None,
     source_label: str = "custom",
     pre_excluded_symbols: list[dict[str, Any]] | None = None,
+    account_budget_usd: float | None = None,
+    conviction_tier_pct: dict[str, float] | None = None,
+    max_position_pct: float = 0.20,
+    ref_vol_annual: float = 0.30,
+    buffer_pct: float = 0.10,
+    vix_term_structure: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Compute portfolio correlation, Ledoit-Wolf covariance, PCA, VaR/ES, and beta/alpha via qtmath."""
     if not 0.0 < confidence < 1.0:
@@ -388,6 +553,16 @@ def compute_portfolio_risk_report(
         )
     assets.sort(key=lambda row: row["risk_contribution_pct"], reverse=True)
 
+    eff_budget = float(account_budget_usd) if (account_budget_usd is not None and account_budget_usd > 0) else float(included_notional)
+    volatility_sizing = compute_volatility_target_sizing(
+        assets=assets,
+        account_budget_usd=eff_budget,
+        conviction_tier_pct=conviction_tier_pct,
+        max_position_pct=max_position_pct,
+        ref_vol_annual=ref_vol_annual,
+        buffer_pct=buffer_pct,
+    )
+
     return {
         "metadata": {
             "source": source_label,
@@ -441,6 +616,8 @@ def compute_portfolio_risk_report(
         },
         "top_correlated_pairs": top_correlated_pairs,
         "assets": assets,
+        "volatility_sizing": volatility_sizing,
+        "vix_term_structure": vix_term_structure,
         "excluded_symbols": all_excluded,
     }
 
@@ -717,6 +894,45 @@ def format_risk_report(report: dict[str, Any]) -> str:
             f"{row['annualized_vol']*100:>8.2f}% {beta_str:>12}"
         )
 
+    vix_info = report.get("vix_term_structure")
+    if vix_info is not None:
+        lines.append("")
+        lines.append("--- VIX Term Structure & Tail-Risk Monitor ---")
+        if vix_info.get("available"):
+            as_of = f" ({vix_info['as_of_date']})" if vix_info.get("as_of_date") else ""
+            lines.append(
+                f"^VIX={vix_info['vix']:.2f}, ^VIX3M={vix_info['vix3m']:.2f}, "
+                f"Ratio={vix_info['vix_vix3m_ratio']:.4f}, Spread={vix_info['spread']:+.2f}{as_of}"
+            )
+            lines.append(f"Regime: {vix_info['summary']}")
+        else:
+            lines.append(f"  {vix_info.get('note', 'VIX term structure unavailable')}")
+
+    vol_sizing = report.get("volatility_sizing")
+    if vol_sizing is not None and vol_sizing.get("rows"):
+        tiers = vol_sizing["conviction_tier_pct"]
+        lines.extend(
+            [
+                "",
+                "--- Volatility-Targeted Sizing Reference (Rob Carver) ---",
+                f"Budget: ${vol_sizing['account_budget_usd']:,.2f} | "
+                f"RefVol: {vol_sizing['ref_vol_annual']*100:.0f}% | "
+                f"ScaleClamp: [{vol_sizing['min_vol_scale']:.2f}x, {vol_sizing['max_vol_scale']:.2f}x] | "
+                f"MaxPos: {vol_sizing['max_position_pct']*100:.0f}% | "
+                f"Buffer: {vol_sizing['buffer_pct']*100:.0f}% | "
+                f"Tiers(H/M/L): {tiers['high']*100:.1f}%/{tiers['medium']*100:.1f}%/{tiers['low']*100:.1f}%",
+                f"{'Symbol':<8} {'AnnVol%':>8} {'Scale':>7} {'FixMed$':>9} {'VolMed$':>9} {'VolHi$':>9} {'1d1s(V)':>9} {'vsCurr(buf)':>12}",
+                "-" * 78,
+            ]
+        )
+        for r in vol_sizing["rows"]:
+            lines.append(
+                f"{r['symbol']:<8} {r['annualized_vol']*100:>7.2f}% {r['vol_scale']:>6.2f}x "
+                f"${r['fixed_usd']['medium']:>8,.0f} ${r['vol_target_usd']['medium']:>8,.0f} "
+                f"${r['vol_target_usd']['high']:>8,.0f} ${r['daily_1sigma_vol_med_usd']:>8,.2f} "
+                f"{r['buffer_action']:>12}"
+            )
+
     if excluded:
         lines.append("")
         lines.append("--- Excluded Symbols ---")
@@ -731,7 +947,7 @@ def format_risk_report(report: dict[str, Any]) -> str:
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         prog="friestrader-risk-check",
-        description="Read-only portfolio correlation, PCA concentration, beta, and VaR/ES diagnostic powered by qtmath.",
+        description="Read-only portfolio correlation, PCA concentration, beta, VaR/ES, vol-sizing, and VIX diagnostic.",
     )
     parser.add_argument(
         "--source",
@@ -748,6 +964,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--confidence", type=float, default=0.95, help="VaR/ES confidence level in (0, 1) (default: 0.95).")
     parser.add_argument("--rf-annual", type=float, default=0.04, help="Annualized risk-free rate for Sharpe/CAPM (default: 0.04).")
     parser.add_argument("--notional", type=float, default=100_000.0, help="Notional USD for equal-weight sources (default: 100000).")
+    parser.add_argument("--capital-usd", type=float, default=None, help="Override account budget USD for volatility-targeted sizing reference.")
+    parser.add_argument("--ref-vol", type=float, default=0.30, help="Reference annualized volatility for vol-targeting (default: 0.30).")
+    parser.add_argument("--buffer-pct", type=float, default=0.10, help="Rob Carver no-trade buffer fraction (default: 0.10).")
+    parser.add_argument("--with-vix", action="store_true", help="Force live ^VIX/^VIX3M fetch even on --broker mock.")
+    parser.add_argument("--no-vix", action="store_true", help="Skip live ^VIX/^VIX3M term-structure fetch.")
     parser.add_argument("--broker", default=None, help="Broker provider override (e.g. moomoo, mock).")
     parser.add_argument("--repo-root", default=None, help="Path to the FriesTrader repository root.")
     parser.add_argument("--json", action="store_true", help="Emit JSON output instead of formatted tables.")
@@ -785,6 +1006,26 @@ def main(argv: list[str] | None = None) -> int:
         )
         loss_limit_raw = settings.risk_rules.get("loss_limits", {}).get("daily_loss_limit_pct_of_account")
         daily_loss_limit_pct = float(loss_limit_raw) if loss_limit_raw is not None else None
+        paper_cap, _init_cash = resolve_paper_capital_settings(
+            settings.risk_rules,
+            broker.name,
+            settings.broker.environment,
+        )
+        account_budget_usd = args.capital_usd if args.capital_usd is not None else paper_cap
+        conviction_tier_pct = resolve_conviction_tier_pct(settings.risk_rules)
+        max_position_pct = float(
+            settings.risk_rules.get("position_sizing", {}).get("max_position_pct_of_account", 0.20)
+        )
+
+        if args.no_vix:
+            vix_info: dict[str, Any] = {"available": False, "note": "skipped (--no-vix)"}
+        elif broker.name == "mock" and not args.with_vix:
+            vix_info = {
+                "available": False,
+                "note": "skipped on mock broker (use --with-vix to fetch live ^VIX/^VIX3M)",
+            }
+        else:
+            vix_info = fetch_vix_term_structure()
 
         report = compute_portfolio_risk_report(
             market_values_by_symbol=mvs,
@@ -797,6 +1038,12 @@ def main(argv: list[str] | None = None) -> int:
             daily_loss_limit_pct=daily_loss_limit_pct,
             source_label=source_label,
             pre_excluded_symbols=pre_excluded,
+            account_budget_usd=account_budget_usd,
+            conviction_tier_pct=conviction_tier_pct,
+            max_position_pct=max_position_pct,
+            ref_vol_annual=args.ref_vol,
+            buffer_pct=args.buffer_pct,
+            vix_term_structure=vix_info,
         )
         report["metadata"]["broker"] = broker.name
         report["metadata"]["environment"] = settings.broker.environment

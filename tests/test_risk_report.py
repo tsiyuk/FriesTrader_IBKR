@@ -241,3 +241,141 @@ def test_missing_qtmath_returns_actionable_error(
     rc = risk_report.main(["--broker", "mock"])
     assert rc == 1
     assert "pip install -e '.[quant]'" in capsys.readouterr().err
+
+
+def test_volatility_target_sizing_equalizes_risk_and_enforces_buffer() -> None:
+    assets = [
+        {"symbol": "HIGHVOL", "annualized_vol": 1.00, "market_value_usd": 3_000.0},  # raw scale 0.30 -> med $1,080 -> TRIM
+        {"symbol": "REFVOL", "annualized_vol": 0.30, "market_value_usd": 3_400.0},   # raw scale 1.00 -> med $3,600 -> HOLD(buf)
+        {"symbol": "MIDVOL", "annualized_vol": 0.60, "market_value_usd": 500.0},     # raw scale 0.50 -> med $1,800 -> ADD
+        {"symbol": "LOWVOL", "annualized_vol": 0.15, "market_value_usd": 4_500.0},   # raw 2.00 capped at 1.25 -> med $4,500, high capped at 20% ($6,000)
+    ]
+    res = risk_report.compute_volatility_target_sizing(
+        assets=assets,
+        account_budget_usd=30_000.0,
+        conviction_tier_pct={"high": 0.20, "medium": 0.12, "low": 0.06},
+        max_position_pct=0.20,
+        ref_vol_annual=0.30,
+        min_vol_scale=0.20,
+        max_vol_scale=1.25,
+        buffer_pct=0.10,
+    )
+    by_sym = {r["symbol"]: r for r in res["rows"]}
+    assert math.isclose(by_sym["HIGHVOL"]["vol_scale"], 0.30, abs_tol=1e-4)
+    assert math.isclose(by_sym["HIGHVOL"]["vol_target_usd"]["medium"], 1_080.0, abs_tol=0.01)
+    assert by_sym["HIGHVOL"]["buffer_action"] == "TRIM"
+
+    assert math.isclose(by_sym["REFVOL"]["vol_scale"], 1.00, abs_tol=1e-4)
+    assert math.isclose(by_sym["REFVOL"]["vol_target_usd"]["medium"], 3_600.0, abs_tol=0.01)
+    assert by_sym["REFVOL"]["buffer_action"] == "HOLD(buf)"
+
+    assert math.isclose(by_sym["MIDVOL"]["vol_scale"], 0.50, abs_tol=1e-4)
+    assert math.isclose(by_sym["MIDVOL"]["vol_target_usd"]["medium"], 1_800.0, abs_tol=0.01)
+    assert by_sym["MIDVOL"]["buffer_action"] == "ADD"
+
+    assert math.isclose(by_sym["LOWVOL"]["vol_scale"], 1.25, abs_tol=1e-4)
+    assert math.isclose(by_sym["LOWVOL"]["vol_target_usd"]["medium"], 4_500.0, abs_tol=0.01)
+    assert math.isclose(by_sym["LOWVOL"]["vol_target_usd"]["high"], 6_000.0, abs_tol=0.01)
+    assert by_sym["LOWVOL"]["buffer_action"] == "HOLD(buf)"
+
+    # 1-day 1-sigma dollar risk at medium tier equalizes across uncapped assets
+    assert math.isclose(by_sym["HIGHVOL"]["daily_1sigma_vol_med_usd"], by_sym["REFVOL"]["daily_1sigma_vol_med_usd"], abs_tol=0.05)
+    assert math.isclose(by_sym["MIDVOL"]["daily_1sigma_vol_med_usd"], by_sym["REFVOL"]["daily_1sigma_vol_med_usd"], abs_tol=0.05)
+
+
+def test_classify_vix_term_structure_regimes() -> None:
+    calm = risk_report.classify_vix_term_structure(14.0, 17.5, as_of_date="2026-12-28")
+    assert calm["regime"] == "calm_contango"
+    assert math.isclose(calm["vix_vix3m_ratio"], 0.80, abs_tol=1e-4)
+
+    normal = risk_report.classify_vix_term_structure(18.0, 19.0)
+    assert normal["regime"] == "normal_contango"
+
+    stress = risk_report.classify_vix_term_structure(26.0, 25.0)
+    assert stress["regime"] == "inverted_stress"
+
+    panic = risk_report.classify_vix_term_structure(44.0, 35.0)
+    assert panic["regime"] == "panic_inversion"
+    assert panic["spread"] == 9.0
+
+    with pytest.raises(ValueError):
+        risk_report.classify_vix_term_structure(0.0, 20.0)
+
+
+def test_cli_outputs_vol_sizing_and_vix_offline_on_mock(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (tmp_path / "risk_rules.json").write_text(
+        json.dumps(
+            {
+                "account_number": "AUTO",
+                "broker": {"provider": "mock", "environment": "paper", "paper_capital_usd": 30000},
+                "position_sizing": {
+                    "max_position_pct_of_account": 0.20,
+                    "conviction_tier_pct": {"high": 0.20, "medium": 0.12, "low": 0.06},
+                },
+                "universe": {"watchlist_name": "TestWL", "fallback_file": "universe.json"},
+            }
+        ),
+        encoding="utf-8",
+    )
+    (tmp_path / "universe.json").write_text(
+        json.dumps(
+            {
+                "watchlists": [
+                    {"list_id": "local:TestWL", "display_name": "TestWL", "symbols": ["TECH_A", "UTIL"]}
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+    synth = _synthetic_universe_bars()
+    monkeypatch.setattr(
+        TradingService,
+        "get_equity_historicals",
+        lambda self, symbol, start_time=None, end_time=None, interval="day": synth.get(symbol.strip().upper(), []),
+    )
+
+    rc_text = risk_report.main(
+        [
+            "--repo-root",
+            str(tmp_path),
+            "--broker",
+            "mock",
+            "--source",
+            "watchlist",
+            "--watchlist",
+            "local:TestWL",
+            "--capital-usd",
+            "30000",
+            "--ref-vol",
+            "0.30",
+        ]
+    )
+    assert rc_text == 0
+    out_text = capsys.readouterr().out
+    assert "VIX Term Structure & Tail-Risk Monitor" in out_text
+    assert "Volatility-Targeted Sizing Reference (Rob Carver)" in out_text
+    assert "skipped on mock broker" in out_text
+    assert "$30,000.00" in out_text
+
+    rc_json = risk_report.main(
+        [
+            "--repo-root",
+            str(tmp_path),
+            "--broker",
+            "mock",
+            "--source",
+            "watchlist",
+            "--watchlist",
+            "local:TestWL",
+            "--capital-usd",
+            "30000",
+            "--json",
+        ]
+    )
+    assert rc_json == 0
+    parsed = json.loads(capsys.readouterr().out)
+    assert parsed["volatility_sizing"]["account_budget_usd"] == 30000.0
+    assert len(parsed["volatility_sizing"]["rows"]) == 2
+    assert parsed["vix_term_structure"]["available"] is False

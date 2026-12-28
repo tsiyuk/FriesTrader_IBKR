@@ -3,7 +3,7 @@
 > 本文档用于记录 `tsiyuk/FriesTrader_IBKR`（分支 `feat/moomoo-multibroker-agy`）的当前进度、实测结果以及关键设计/评估问题的阶段性结论，方便后续复盘回顾。
 > （注：本 fork 默认未开启 GitHub Issues / Discussions，因此以受版本控制的 Markdown 文档形式保存在仓库中。）
 
-**最后更新**：2026-12-23
+**最后更新**：2026-12-28
 
 ---
 
@@ -17,6 +17,12 @@
 | `f7892e3` | 镜像 10 只 IBKR 多头持仓到 `universe.json`（含 `IBKR_Holdings` 列表）与 `paper_seed_positions.json`，并新增严格仅限模拟盘的幂等同步工具 `friestrader-sync-paper`（当前按计划保持模拟盘空仓、仅观察） |
 | `7bba041` | 修复 `MoomooBroker.run_scan` 低流动性 OTC 粉单 ADR 霸榜问题（服务端叠加 `AccumulateFilter(VOLUME, days=20)` 与 5 字母 `Y`/`F`/`Q` OTC 过滤）、新增纯标准库 NYSE 交易日历（`src/friestrader/calendar.py`）并在 `clock.py` 与 `get_earnings_results` 中直接计算交易日距今、放宽文档/技能中的 venv 命名约束（兼容 `moomoo_env`），同时在 `FriesTrader` 自选列表中加入 `ANT`（纯多头/规避观察，共 16 只） |
 | `8d03fac` | 接入 [`51bodila/quant-trading-math`](https://github.com/51bodila/quant-trading-math)（`qtmath`）第一步：新增可选依赖组 `quant` 与只读、零下单组合相关性及风险体检 CLI `friestrader-risk-check`（`37 / 37` 单元测试全部通过） |
+| `41dd870` | 新增本进度与设计复盘文档 `docs/PROGRESS_AND_NOTES.md` |
+| `c31ea5b` / `5fb82cd` | 接入 4 个免费公开 Substack RSS 专栏（`substack_feeds.json` + `friestrader-substack` CLI + 只读 MCP `get_substack_posts`），并修复 `Read more` 付费墙预览截断与副标题回退 |
+| `f23c063` | Watchlist 将 `QQQM` 替换为 `QQQ` 并新增 `SOXX`、`SPY`（核心观察池扩至 **18 只**，`IBKR_Holdings` 保持原 10 只）；Substack 升级为 `strict / soft / broad` 中英文软匹配与 8 大主题/行业类别筛选 |
+| `feca937` | 新增严格仅限模拟盘的 **$30,000 虚拟本金预算**（`broker.paper_capital_usd`）与可配置仓位分档（`position_sizing.conviction_tier_pct`），`live` 环境强制忽略，`review_equity_order` 增加 `INSUFFICIENT_PAPER_BUDGET` 硬拦截 |
+| `bb2eaab` / `61826ac` | 将 `get_substack_posts` 必调与汇报模板正式写入 `PHASE_A_TASK.md`；上线 **Research Idea Inbox**（`research_inbox.jsonl` + `friestrader-idea` + 只读 MCP `get_research_inbox` + `friestrader-idea-triage` 技能，支持 GitHub Secret Gist / Telegram 手机转发），已录入 `CRL`（实验猴 NHP 供应链）与 `TSM`（AI 代工瓶颈及 1/14 财报观察） |
+| 本次提交 | 为只读 `friestrader-risk-check` 新增 **Rob Carver 波动率定仓对照表**（含 10% 无交易缓冲带与单日 1σ 美元风险对比）及 **`^VIX / ^VIX3M` 期限结构尾部风险监控** |
 
 ### 2. 本地真实环境验证状态（Windows + WSL2 + Moomoo OpenD + Antigravity Desktop）
 
@@ -61,8 +67,9 @@
 
 - **结论**：**可以**——它每天都能产出带基本面研究、财报核验、反证分析与风控门控的做多/规避提案（`pending_proposals.jsonl` + `trade_log_recent.md`），但它是一套**纪律化的右侧多头趋势波段系统**，不是泛泛的“拍脑袋荐股工具”。
 - **候选来源**：
-  1. `universe.json` 中 `FriesTrader` 列表的 **16 只观察股**（10 只 IBKR 多头镜像 + 5 只大盘科技 + `ANT` 纯观察）；
-  2. `MoomooBroker.run_scan` 每日从美股全市场扫出的 **最多 5 只高流动性异动新票**（已过滤低量 OTC 粉单）。
+  1. `universe.json` 中 `FriesTrader` 列表的 **18 只观察股**（IBKR 多头镜像中 `QQQM` 换为 `QQQ`，含 `SOXX`/`SPY`、`5` 只大盘科技及 `ANT` 纯观察）；
+  2. `MoomooBroker.run_scan` 每日从美股全市场扫出的 **最多 5 只高流动性异动新票**（已过滤低量 OTC 粉单）；
+  3. `research_inbox.jsonl` 中未过期的外部研究线索（单独上限 **5 只**，标记 `source="research_inbox"`，零特权照样过所有机械过滤；目前已录入 `CRL`、`TSM`）。
 - **边界与约束**：
   - 纯多头右侧策略：要求站上 200 日均线，且开盘价不高于 20 日均线 `10%`；不推左侧抄底股，也不做空；
   - 默认补充扫描名额为 `supplementary_scan_max_candidates = 5`，若想扩大发现面可调整该值或扩充 `universe.json`；
@@ -80,15 +87,27 @@
 - **工程约束**：
   - 不将 `qtmath-mcp` 的 150 个工具直接挂入日常交易会话（避免撑大上下文并诱导模型绕开 7 个 `scripts/*.py`），而是按需封装为聚焦的只读 CLI / 模块。
 
+### 问题 3：为什么目前开仓比例是固定 3 档？能升级成 Rob Carver 波动率定仓吗？
+
+- **为什么原版是固定 3 档（`high 20% / medium 12% / low 6%`）**：
+  1. 防止 LLM 每次输出任意小数点产生随机漂移、难以复盘审计；
+  2. 职责解耦：LLM 只做定性研究分级，算钱交由确定性 `scripts/position_sizing.py`；
+  3. 兼顾整股交易与低换手成本（\$30k 资金下 `low` 档仍有 \$1,800，且已有 `10%` 加仓缓冲带）。
+- **最正统的升级方式**：不是让 LLM 直接报小数，而是保持 LLM 输出 3 档不变，在确定性层叠加**波动率缩放**（`tier_pct × ref_vol / stock_vol`，上限仍卡在 `max_position_pct`），与仓库现有的 `stop_loss.mode = "volatility_scaled"` 同源。
+- **落地节奏**：
+  - **Stage 1（已上线，只读零风险）**：在 `friestrader-risk-check` 中并排展示固定金额 vs 波动率定仓参考（`--capital-usd 30000 --ref-vol 0.30`）、单日 1σ 美元风险对比、10% 无交易缓冲带动作（`HOLD(buf)/ADD/TRIM`）以及 `^VIX / ^VIX3M` 期限结构尾部风险监控。
+  - **Stage 2（可选，待 dry_run 验证后）**：在 `risk_rules.json` 增加 `position_sizing.mode = "fixed_tier" | "volatility_scaled"` 开关，把波动率定仓正式接入 Phase B。
+
 ---
 
 ## 三、后续演进路线图
 
-- [ ] **阶段 1（当前）**：通过桌面版 `/automation` 每日定时跑通 **10+ 个交易日 `dry_run`**（当前进度 `1 / 10`），积累真实 `trade_log.jsonl` 与 `trade_log_recent.md`；每周顺手跑一次 `friestrader-risk-check` 监控组合风险集中度。
-- [ ] **阶段 2（切模拟盘下单前）**：落地 `quant-trading-math` 第二步：
+- [ ] **阶段 1（当前）**：通过桌面版 `/automation` 每日定时跑通 **10+ 个交易日 `dry_run`**，积累真实 `trade_log.jsonl` 与 `trade_log_recent.md`；每周顺手跑一次 `friestrader-risk-check --broker moomoo --source seed --capital-usd 30000` 监控组合风险集中度、波动率定仓参考及 VIX 期限结构。
+- [ ] **阶段 2（切模拟盘下单前）**：落地 `quant-trading-math` 第二步与可选波动率定仓开关：
   - 在 `review_equity_order` 中加入 `spread_bps` 盘口点差预警；
   - 在 `trade_log.jsonl` 复盘中加入 `implementation_shortfall` 滑点统计；
-  - 积累 30–60 天收益序列后，接入 `qtmath-check` 做 PSR / DSR 统计显著性体检。
+  - 积累 30–60 天收益序列后，接入 `qtmath-check` 做 PSR / DSR 统计显著性体检；
+  - 视实测效果决定是否开启 `position_sizing.mode = "volatility_scaled"`。
 - [ ] **阶段 3（可选扩展）**：
   - 编写完全独立的**离线机械骨架回测工具**（不碰 `scripts/*.py`，避免 LLM 历史记忆带来的未来函数）；
   - 如需 24×7 彻底免开笔记本，可迁移至新加坡 Linux VPS（Ubuntu CLI OpenD + `agy` CLI，配合桌面版 `Connect over SSH`）；
