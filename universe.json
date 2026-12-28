@@ -3,7 +3,7 @@
     {
       "list_id": "local:FriesTrader",
       "display_name": "FriesTrader",
-      "description": "Mirrored IBKR longs (QQQM swapped to QQQ), ANT for long/avoid observation (FriesTrader is long-only and never shorts), 5 liquid US mega-caps, plus SOXX and SPY index/sector ETFs.",
+      "description": "Mirrored IBKR longs (QQQM swapped to QQQ), ANT for long/avoid observation (FriesTrader is long-only and never shorts), 5 liquid US mega-caps, SOXX and SPY index/sector ETFs, plus MU, U, SPCX, and LITE from ChartFest triage.",
       "symbols": [
         "AVGO",
         "CRWV",
@@ -22,7 +22,11 @@
         "AMZN",
         "ANT",
         "SOXX",
-        "SPY"
+        "SPY",
+        "MU",
+        "U",
+        "SPCX",
+        "LITE"
       ]
     },
     {

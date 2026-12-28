@@ -68,7 +68,7 @@
 
 - **结论**：**可以**——它每天都能产出带基本面研究、财报核验、反证分析与风控门控的做多/规避提案（`pending_proposals.jsonl` + `trade_log_recent.md`），但它是一套**纪律化的右侧多头趋势波段系统**，不是泛泛的“拍脑袋荐股工具”。
 - **候选来源**：
-  1. `universe.json` 中 `FriesTrader` 列表的 **18 只观察股**（IBKR 多头镜像中 `QQQM` 换为 `QQQ`，含 `SOXX`/`SPY`、`5` 只大盘科技及 `ANT` 纯观察）；
+  1. `universe.json` 中 `FriesTrader` 列表的 **22 只观察股**（IBKR 多头镜像中 `QQQM` 换为 `QQQ`，含 `SOXX`/`SPY`、`5` 只大盘科技、`ANT` 纯观察，以及新增的 `MU`/`U`/`SPCX`/`LITE`）；
   2. `MoomooBroker.run_scan` 每日从美股全市场扫出的 **最多 5 只高流动性异动新票**（已过滤低量 OTC 粉单）；
   3. `research_inbox.jsonl` 中未过期的外部研究线索（单独上限 **5 只**，标记 `source="research_inbox"`，零特权照样过所有机械过滤；目前已录入 `CRL`、`TSM`）。
 - **边界与约束**：
