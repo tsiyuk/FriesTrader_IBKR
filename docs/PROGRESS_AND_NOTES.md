@@ -68,9 +68,9 @@
 
 - **结论**：**可以**——它每天都能产出带基本面研究、财报核验、反证分析与风控门控的做多/规避提案（`pending_proposals.jsonl` + `trade_log_recent.md`），但它是一套**纪律化的右侧多头趋势波段系统**，不是泛泛的“拍脑袋荐股工具”。
 - **候选来源**：
-  1. `universe.json` 中 `FriesTrader` 列表的 **22 只观察股**（IBKR 多头镜像中 `QQQM` 换为 `QQQ`，含 `SOXX`/`SPY`、`5` 只大盘科技、`ANT` 纯观察，以及新增的 `MU`/`U`/`SPCX`/`LITE`）；
+  1. `universe.json` 中 `FriesTrader` 列表的 **22 只观察股**（上限 `watchlist_max_candidates = 30`；IBKR 多头镜像中 `QQQM` 换为 `QQQ`，含 `SOXX`/`SPY`、`5` 只大盘科技、`ANT` 纯观察，以及新增的 `MU`/`U`/`SPCX`/`LITE`）；
   2. `MoomooBroker.run_scan` 每日从美股全市场扫出的 **最多 5 只高流动性异动新票**（已过滤低量 OTC 粉单）；
-  3. `research_inbox.jsonl` 中未过期的外部研究线索（单独上限 **5 只**，标记 `source="research_inbox"`，零特权照样过所有机械过滤；目前已录入 `CRL`、`TSM`）。
+  3. `research_inbox.jsonl` 中未过期的外部研究线索（可配置上限 `universe.research_inbox_max_candidates = 15`，最高 `30`，标记 `source="research_inbox"`，零特权照样过所有机械过滤；目前已录入 `PLTR`/`BE`/`MRNA`/`TSM`/`CRL`）。
 - **边界与约束**：
   - 纯多头右侧策略：要求站上 200 日均线，且开盘价不高于 20 日均线 `10%`；不推左侧抄底股，也不做空；
   - 默认补充扫描名额为 `supplementary_scan_max_candidates = 5`，若想扩大发现面可调整该值或扩充 `universe.json`；

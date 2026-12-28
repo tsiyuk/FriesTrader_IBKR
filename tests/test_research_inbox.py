@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 def test_repo_seed_research_inbox_valid() -> None:
     provider = ResearchInboxProvider(ROOT / "research_inbox.jsonl")
-    payload = provider.get_inbox(as_of_date=date(2026, 12, 23), max_candidates=5)
+    payload = provider.get_inbox(as_of_date=date(2026, 12, 23), max_candidates=15)
     assert payload["active_count"] >= 1
     assert "CRL" in payload["candidate_symbols"]
     assert "UNTRUSTED" in payload["security_notice"]
@@ -229,3 +229,67 @@ def test_cli_and_mcp_get_research_inbox_error_isolation(
     rc_arch = idea_main(["--inbox", str(inbox_path), "--archive", idea_id])
     assert rc_arch == 0
     assert idea_id in capsys.readouterr().out
+
+
+def test_dynamic_research_inbox_max_candidates_and_ceiling(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    inbox_path = tmp_path / "research_inbox.jsonl"
+    provider = ResearchInboxProvider(inbox_path)
+    today = date.today()
+    symbols = [f"{chr(65 + i // 26)}{chr(65 + i % 26)}" for i in range(35)]
+    provider.add_entry("Bulk idea", symbols=symbols, ttl_days=21, as_of_date=today)
+
+    rules_path = tmp_path / "risk_rules.json"
+    rules_path.write_text(
+        json.dumps(
+            {
+                "account_number": "AUTO",
+                "broker": {"provider": "mock", "environment": "paper"},
+                "universe": {"research_inbox_max_candidates": 8},
+            }
+        ),
+        encoding="utf-8",
+    )
+    settings = Settings.load(repo_root=tmp_path, read_only_override=True)
+    service = TradingService(settings=settings, broker=MockBroker(settings), research_inbox_provider=provider)
+
+    # Reads 8 dynamically when omitted
+    res_dyn = service.get_research_inbox(sync_remote=False)
+    assert len(res_dyn["candidate_symbols"]) == 8
+
+    # Explicit override respected
+    res_ovr = service.get_research_inbox(max_candidates=3, sync_remote=False)
+    assert len(res_ovr["candidate_symbols"]) == 3
+
+    # Live-reload clamps ceiling at 30
+    rules_path.write_text(
+        json.dumps(
+            {
+                "account_number": "AUTO",
+                "broker": {"provider": "mock", "environment": "paper"},
+                "universe": {"research_inbox_max_candidates": 40},
+            }
+        ),
+        encoding="utf-8",
+    )
+    res_cap = service.get_research_inbox(sync_remote=False)
+    assert len(res_cap["candidate_symbols"]) == 30
+
+    # MCP tool honors omitted max_candidates using risk_rules.json
+    mcp = build_mcp_server(service=service, read_only=True)
+    async def _call_mcp() -> dict[str, Any]:
+        res = await mcp.call_tool("get_research_inbox", {"sync_remote": False})
+        return json.loads(res.content[0].text)
+
+    mcp_data = asyncio.run(_call_mcp())
+    assert len(mcp_data["candidate_symbols"]) == 30
+
+    # CLI honors --repo-root risk_rules.json and --max-candidates override
+    assert idea_main(["--repo-root", str(tmp_path), "--list", "--json"]) == 0
+    cli_dyn = json.loads(capsys.readouterr().out)
+    assert len(cli_dyn["candidate_symbols"]) == 30
+
+    assert idea_main(["--repo-root", str(tmp_path), "--list", "--max-candidates", "4", "--json"]) == 0
+    cli_ovr = json.loads(capsys.readouterr().out)
+    assert len(cli_ovr["candidate_symbols"]) == 4

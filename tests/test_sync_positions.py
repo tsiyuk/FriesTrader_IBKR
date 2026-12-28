@@ -61,6 +61,8 @@ def test_seed_universe_and_risk_rules_match_snapshot() -> None:
 
     rules = json.loads((ROOT / "risk_rules.json").read_text(encoding="utf-8"))
     assert rules["universe"]["max_market_cap_usd"] == 10_000_000_000_000
+    assert rules["universe"]["watchlist_max_candidates"] == 30
+    assert rules["universe"]["research_inbox_max_candidates"] == 15
     assert rules["universe"]["min_avg_daily_volume"] == 500_000
     assert rules["position_sizing"]["max_concurrent_positions"] == 12
     assert rules["execution"]["mode"] == "live"

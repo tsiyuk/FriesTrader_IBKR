@@ -465,7 +465,7 @@ class ResearchInboxProvider:
         self,
         include_expired: bool = False,
         include_raw: bool = True,
-        max_candidates: int = 5,
+        max_candidates: int = 15,
         as_of_date: date | None = None,
         sync_remote: bool = False,
     ) -> dict[str, Any]:
@@ -496,7 +496,7 @@ class ResearchInboxProvider:
         active_ideas.sort(key=lambda e: (e.created_date, e.id), reverse=True)
         raw_ideas.sort(key=lambda e: (e.created_date, e.id), reverse=True)
 
-        cap = max(1, min(int(max_candidates), 20))
+        cap = max(1, min(int(max_candidates), 30))
         candidate_symbols: list[str] = []
         seen_syms: set[str] = set()
         for idea in active_ideas:
@@ -562,6 +562,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--inbox", default=None, help="Override path to research_inbox.jsonl.")
     parser.add_argument("--list", action="store_true", help="List active and untriaged raw ideas.")
     parser.add_argument("--include-expired", action="store_true", help="Include expired entries when listing.")
+    parser.add_argument(
+        "--max-candidates",
+        type=int,
+        default=None,
+        help="Override candidate symbol cap when listing (defaults to risk_rules.json universe.research_inbox_max_candidates, fallback 15, max 30).",
+    )
     parser.add_argument("--add", default=None, help="Raw text/note to add to research_inbox.jsonl.")
     parser.add_argument("--title", default=None, help="Short title for --add.")
     parser.add_argument("--symbols", default=None, help="Comma-separated US ticker symbols (e.g. CRL,AVGO).")
@@ -581,12 +587,26 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
+def _resolve_default_max_candidates(repo_root: Path) -> int:
+    rules_path = repo_root / "risk_rules.json"
+    if rules_path.is_file():
+        try:
+            data = json.loads(rules_path.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                universe = data.get("universe", {})
+                if isinstance(universe, dict) and universe.get("research_inbox_max_candidates") is not None:
+                    return int(universe["research_inbox_max_candidates"])
+        except (OSError, json.JSONDecodeError, ValueError, TypeError):
+            pass
+    return 15
+
+
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
+    base_root = Path(args.repo_root).expanduser().resolve() if args.repo_root else Path.cwd().resolve()
     if args.inbox:
         inbox_path = Path(args.inbox).expanduser().resolve()
     else:
-        base_root = Path(args.repo_root).expanduser().resolve() if args.repo_root else Path.cwd().resolve()
         inbox_path = base_root / "research_inbox.jsonl"
 
     provider = ResearchInboxProvider(inbox_path=inbox_path)
@@ -648,7 +668,12 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"{verb} research idea: {idea.id} [{idea.status}] symbols={idea.symbols} expires={idea.expires_date}")
             return 0
 
-        payload = provider.get_inbox(include_expired=args.include_expired)
+        eff_cap = (
+            args.max_candidates
+            if args.max_candidates is not None
+            else _resolve_default_max_candidates(base_root)
+        )
+        payload = provider.get_inbox(include_expired=args.include_expired, max_candidates=eff_cap)
         if args.json:
             print(json.dumps(payload, indent=2, ensure_ascii=False))
         else:

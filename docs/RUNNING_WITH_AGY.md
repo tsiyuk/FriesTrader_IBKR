@@ -181,6 +181,6 @@ Mobile forwarding options (set in `.env`, never commit real tokens):
 - **GitHub Secret Gist comments (recommended — never expires):** create a Secret Gist, add comments via the GitHub mobile app or an iPhone Shortcut, and set `FRIESTRADER_GIST_ID`, `FRIESTRADER_GIST_TOKEN` (gist-only fine-grained/classic token), and `FRIESTRADER_GIST_ALLOWED_USER`.
 - **Private Telegram Bot (fastest mobile share):** create a bot via `@BotFather`, send yourself a message, and set `FRIESTRADER_TELEGRAM_BOT_TOKEN` plus **required** whitelist `FRIESTRADER_TELEGRAM_ALLOWED_CHAT_ID`. Note Telegram's `getUpdates` holds unpolled messages for ~24 hours.
 
-Phase A calls `get_research_inbox(max_candidates=5, sync_remote=True)` in Step 1. Active non-expired tickers merge additively (`"source": "research_inbox"`, capped at 5) with **zero filter exemptions**; raw mobile notes surface in the report for triage via the `friestrader-idea-triage` skill.
+Phase A calls `get_research_inbox(sync_remote=True)` in Step 1. Active non-expired tickers merge additively (`"source": "research_inbox"`, capped at `risk_rules.json` `universe.research_inbox_max_candidates`, default `15`, max `30`) with **zero filter exemptions**; raw mobile notes surface in the report for triage via the `friestrader-idea-triage` skill.
 
 

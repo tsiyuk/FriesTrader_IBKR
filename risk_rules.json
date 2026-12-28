@@ -29,10 +29,12 @@
   "universe": {
     "watchlist_name": "FriesTrader",
     "fallback_file": "universe.json",
-    "watchlist_max_candidates": 25,
+    "watchlist_max_candidates": 30,
     "supplementary_scan_id": "default_movers",
     "supplementary_scan_max_candidates": 5,
     "supplementary_scan_note": "Broker market scan (via MCP run_scan — e.g. Moomoo OpenD get_stock_filter sorted by relative volume within price/market-cap bands, or local fallback). Additive to watchlist_max_candidates, not shared with it -- the watchlist's own slots are never crowded out by scan results.",
+    "research_inbox_max_candidates": 15,
+    "research_inbox_note": "Additive cap for active, non-expired tickers loaded from research_inbox.jsonl via MCP get_research_inbox (reloaded fresh each run; max 30). Separate from watchlist_max_candidates and supplementary_scan_max_candidates, with zero mechanical filter exemptions.",
 
     "min_avg_daily_volume": 500000,
     "min_market_cap_usd": 2000000000,

@@ -361,13 +361,20 @@ class TradingService:
         self,
         include_expired: bool = False,
         include_raw: bool = True,
-        max_candidates: int = 5,
+        max_candidates: int | None = None,
         sync_remote: bool = True,
     ) -> dict[str, Any]:
+        if max_candidates is None:
+            risk_rules = self.settings.reload_risk_rules()
+            universe_rules = risk_rules.get("universe", {}) if isinstance(risk_rules.get("universe"), dict) else {}
+            raw_cap = universe_rules.get("research_inbox_max_candidates", 15)
+            eff_cap = 15 if raw_cap is None else int(raw_cap)
+        else:
+            eff_cap = int(max_candidates)
         return self.research_inbox_provider.get_inbox(
             include_expired=include_expired,
             include_raw=include_raw,
-            max_candidates=max_candidates,
+            max_candidates=eff_cap,
             sync_remote=sync_remote,
         )
 

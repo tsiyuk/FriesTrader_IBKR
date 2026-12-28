@@ -40,11 +40,14 @@ from and additive to** `watchlist_max_candidates` below — scan results
 never compete with watchlist candidates for the same slots.
 
 **User Research Inbox (optional additive candidates):** call
-`get_research_inbox(max_candidates=5, sync_remote=True)` to sync any
+`get_research_inbox(sync_remote=True)` (which defaults to
+`universe.research_inbox_max_candidates` from `risk_rules.json`, currently
+`15`, or pass that value explicitly) to sync any
 configured mobile-forwarded notes (GitHub Secret Gist / Telegram Bot) and
 load active, non-expired user research ideas from `research_inbox.jsonl`.
 Drop any `candidate_symbols` already on the watchlist, in the scan list,
-or already held. Take up to 5 remaining symbols and mark each
+or already held. Take up to `universe.research_inbox_max_candidates`
+remaining symbols and mark each
 `"source": "research_inbox"` on its `screened` line — separate from and
 additive to `watchlist_max_candidates` and `supplementary_scan_max_candidates`.
 Inbox candidates receive **zero exemptions**: they run through every
