@@ -91,8 +91,38 @@ class TradingService:
         health.setdefault("broker", self.broker.name)
         health.setdefault("environment", self.settings.broker.environment)
         health.setdefault("read_only", self.settings.safety.read_only)
-        health["execution_mode"] = risk_rules.get("execution", {}).get("mode", "dry_run")
+        exec_block = risk_rules.get("execution", {}) if isinstance(risk_rules.get("execution"), dict) else {}
+        broker_block = risk_rules.get("broker", {}) if isinstance(risk_rules.get("broker"), dict) else {}
+        health["execution_mode"] = exec_block.get("mode", "dry_run")
         health["dry_run_cycles"] = count_dry_run_cycles(self.settings.trade_log_path)
+        health["dry_run_min_cycles_before_live"] = int(exec_block.get("dry_run_min_cycles_before_live", 10))
+        health["default_order_type"] = str(
+            broker_block.get("default_order_type", self.settings.broker.default_order_type)
+        ).strip().lower() or self.settings.broker.default_order_type
+        raw_collar_bps = broker_block.get("limit_collar_bps", self.settings.broker.limit_collar_bps)
+        health["limit_collar_bps"] = (
+            self.settings.broker.limit_collar_bps
+            if raw_collar_bps is None
+            else int(raw_collar_bps) if float(raw_collar_bps).is_integer() else float(raw_collar_bps)
+        )
+        health["allow_paper_orders"] = bool(self.settings.safety.allow_paper_orders)
+        health["allow_live_orders"] = bool(self.settings.safety.allow_live_orders)
+        health["skip_dry_run_cycle_check_in_paper"] = bool(
+            self.settings.safety.skip_dry_run_cycle_check_in_paper
+            and self.settings.broker.environment.lower() == "paper"
+        )
+        try:
+            self.safety.assert_order_transmission_allowed(
+                risk_rules=risk_rules,
+                trade_log_path=self.settings.trade_log_path,
+            )
+            health["order_transmission_allowed"] = True
+            health["order_transmission_block_code"] = None
+            health["order_transmission_block_reason"] = None
+        except SafetyViolationError as exc:
+            health["order_transmission_allowed"] = False
+            health["order_transmission_block_code"] = exc.code
+            health["order_transmission_block_reason"] = exc.message
         health["use_local_watchlist_fallback"] = self.settings.broker.use_local_watchlist_fallback
         health["use_data_provider_fallback"] = self.settings.broker.use_data_provider_fallback
         paper_cap, _init_cash = resolve_paper_capital_settings(
@@ -436,6 +466,7 @@ class TradingService:
 
     def review_equity_order(self, request: OrderRequest) -> OrderReviewResult:
         self.safety.assert_not_read_only()
+        self.settings.reload_risk_rules()
         estimated_price = self._estimate_order_price(request)
 
         resolved_qty, fractional_used, checks = self.safety.resolve_order_quantity(

@@ -16,7 +16,7 @@ from friestrader.brokers.moomoo import (
     to_moomoo_code,
 )
 from friestrader.config import Settings
-from friestrader.models import BrokerDataUnavailableError, OrderRequest
+from friestrader.models import BrokerDataUnavailableError, BrokerUnavailableError, OrderRequest
 
 RET_OK = 0
 RET_ERROR = -1
@@ -446,6 +446,16 @@ def test_moomoo_broker_operations_and_stdout_isolation(
     assert acc_filters[0].filter_min == 1_000_000.0
     assert acc_filters[0].is_no_filter is False
 
+    # risk_rules.json key min_avg_daily_volume takes precedence over legacy min_avg_volume_30d
+    broker.run_scan(
+        "default_movers",
+        {"min_market_cap_usd": 2e9, "max_market_cap_usd": 5e11, "min_avg_daily_volume": 500_000, "min_avg_volume_30d": 1_000_000},
+        5,
+    )
+    acc_filters_new = [f for f in broker._quote_ctx.last_filters if isinstance(f, _FakeAccumulateFilter)]
+    assert len(acc_filters_new) == 1
+    assert acc_filters_new[0].filter_min == 500_000.0
+
     # Fallback retry when OpenD rejects AccumulateFilter
     broker._quote_ctx.fail_accumulate_filter = True
     scan_fb = broker.run_scan("default_movers", {"min_market_cap_usd": 2e9, "max_market_cap_usd": 5e11}, 5)
@@ -477,6 +487,18 @@ def test_moomoo_broker_operations_and_stdout_isolation(
     assert len(placed_call["remark"]) == 64
     assert placed_call["order_type"] == "NORMAL"
     assert placed_call["price"] == 200.6  # +30 bps collar
+
+    # Explicit limit_collar buy (+30 bps), sell (-30 bps), and missing reference_price error
+    broker.place_equity_order(OrderRequest(symbol="AAPL", side="buy", order_type="limit_collar"), 1.0, 200.0)
+    assert broker._trade_ctx.placed_calls[-1]["order_type"] == "NORMAL"
+    assert broker._trade_ctx.placed_calls[-1]["price"] == 200.6
+
+    broker.place_equity_order(OrderRequest(symbol="AAPL", side="sell", order_type="limit_collar"), 1.0, 200.0)
+    assert broker._trade_ctx.placed_calls[-1]["order_type"] == "NORMAL"
+    assert broker._trade_ctx.placed_calls[-1]["price"] == 199.4
+
+    with pytest.raises(BrokerUnavailableError, match="positive reference price"):
+        broker.place_equity_order(OrderRequest(symbol="AAPL", side="buy", order_type="limit_collar"), 1.0, None)
 
     # history_order_list_query failing in SIMULATE is gracefully ignored
     orders = broker.get_equity_orders(order_id="MISSING", start_date="2026-08-01")

@@ -238,3 +238,34 @@ def test_long_only_sell_guard() -> None:
     # Within can_sell_quantity -> allowed
     checks = SafetyGuard.check_long_only("AAPL", "sell", 8.0, positions)
     assert checks == []
+
+
+def test_limit_collar_order_type_validation(tmp_path: Path) -> None:
+    _write_repo_files(tmp_path)
+    settings = Settings.load(repo_root=tmp_path)
+    guard = SafetyGuard(settings)
+
+    qty, frac, checks = guard.resolve_order_quantity(
+        OrderRequest(symbol="AAPL", side="buy", order_type="limit_collar", dollar_amount=250.0),
+        estimated_price=100.0,
+        fractional_enabled=False,
+    )
+    assert qty == 2.0
+    assert frac is False
+    assert checks == []
+
+    # Plain 'limit' still requires positive limit_price
+    _, _, limit_checks = guard.resolve_order_quantity(
+        OrderRequest(symbol="AAPL", side="buy", order_type="limit", dollar_amount=250.0),
+        estimated_price=100.0,
+        fractional_enabled=False,
+    )
+    assert any(c.code == "INVALID_LIMIT_PRICE" and c.severity == "blocking" for c in limit_checks)
+
+    # Unsupported order type remains blocked
+    _, _, bad_checks = guard.resolve_order_quantity(
+        OrderRequest(symbol="AAPL", side="buy", order_type="stop_limit", dollar_amount=250.0),
+        estimated_price=100.0,
+        fractional_enabled=False,
+    )
+    assert any(c.code == "INVALID_ORDER_TYPE" and c.severity == "blocking" for c in bad_checks)

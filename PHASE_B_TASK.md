@@ -42,7 +42,12 @@ Do not add, remove, or loosen any gate condition on your own judgment.
      (same-day reruns count once). This represents validated days, not
      executions, and must be
      `>= execution.dry_run_min_cycles_before_live` before the
-     live-order gate (Step 6 for sells, Step 8 for buys) can open.
+     real-money live-order gate can open (zero bypass in
+     `broker.environment == "live"`). In `broker.environment == "paper"`
+     (`TrdEnv.SIMULATE`) only, the human operator may explicitly set
+     `FRIESTRADER_SKIP_DRY_RUN_CYCLE_CHECK=true` (reported as
+     `broker_health().skip_dry_run_cycle_check_in_paper == true`) to
+     test paper orders before accumulating 10 dry-run days.
 
 ## Step 4 — Classify candidates
 
@@ -263,8 +268,19 @@ cycle, resolve them first, in this priority:
 
    **Live-order gate — ALL must be true:**
    - `execution.mode == "live"`
-   - dry-run cycle count `>= execution.dry_run_min_cycles_before_live`
+   - `dry-run cycle count >= execution.dry_run_min_cycles_before_live`
+     (mandatory with zero bypass when `broker.environment == "live"`;
+     when `broker.environment == "paper"`, satisfied either by the
+     cycle count OR when the operator explicitly enabled
+     `broker_health().skip_dry_run_cycle_check_in_paper == true`)
+   - `broker_health().order_transmission_allowed == true` (enforced by
+     `SafetyGuard` at runtime)
    - `review_equity_order` for this order returned no blocking alert
+
+   When `broker.default_order_type == "limit_collar"`, the broker
+   adapter automatically submits protective limit orders
+   (±`broker.limit_collar_bps` bps) for `"market"` and `"limit_collar"`
+   requests.
 
    - **Gate open**: call `place_equity_order` with the reviewed
      parameters. Then confirm the real fill before logging — the

@@ -52,9 +52,13 @@ def test_seed_universe_and_risk_rules_match_snapshot() -> None:
 
     rules = json.loads((ROOT / "risk_rules.json").read_text(encoding="utf-8"))
     assert rules["universe"]["max_market_cap_usd"] == 10_000_000_000_000
+    assert rules["universe"]["min_avg_daily_volume"] == 500_000
     assert rules["position_sizing"]["max_concurrent_positions"] == 12
-    assert rules["execution"]["mode"] == "dry_run"
+    assert rules["execution"]["mode"] == "live"
+    assert rules["execution"]["dry_run_min_cycles_before_live"] == 10
     assert rules["broker"]["environment"] == "paper"
+    assert rules["broker"]["default_order_type"] == "limit_collar"
+    assert rules["broker"]["limit_collar_bps"] == 30
     assert rules["broker"]["paper_capital_usd"] == 30000
     assert rules["position_sizing"]["conviction_tier_pct"] == {
         "high": 0.20,

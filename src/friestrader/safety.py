@@ -138,12 +138,15 @@ class SafetyGuard:
                     message=f"Unsupported order side {req.side!r}; must be 'buy' or 'sell'.",
                 )
             )
-        if order_type not in {"market", "limit"}:
+        if order_type not in {"market", "limit", "limit_collar"}:
             checks.append(
                 OrderCheck(
                     code="INVALID_ORDER_TYPE",
                     severity="blocking",
-                    message=f"Unsupported order type {req.order_type!r}; must be 'market' or 'limit'.",
+                    message=(
+                        f"Unsupported order type {req.order_type!r}; "
+                        "must be 'market', 'limit', or 'limit_collar'."
+                    ),
                 )
             )
         if order_type == "limit" and (req.limit_price is None or req.limit_price <= 0):

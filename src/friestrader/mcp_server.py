@@ -293,7 +293,7 @@ def build_mcp_server(service: TradingService, read_only: bool = True) -> MCPServ
         return {"orders": orders, "count": len(orders)}
 
     if not read_only:
-        @mcp.tool(description="Preview an equity order and run share-rounding, long-only, and broker checks without placing it.")
+        @mcp.tool(description="Preview an equity order (order_type: 'market', 'limit', or 'limit_collar') and run share-rounding, long-only, and broker checks without placing it.")
         @_safe_tool
         def review_equity_order(
             symbol: str,
@@ -319,7 +319,7 @@ def build_mcp_server(service: TradingService, read_only: bool = True) -> MCPServ
             )
             return service.review_equity_order(req).to_dict()
 
-        @mcp.tool(description="Submit a gated equity order after passing SafetyGuard and pre-trade review checks.")
+        @mcp.tool(description="Submit a gated equity order (order_type: 'market', 'limit', or 'limit_collar') after passing SafetyGuard and pre-trade review checks.")
         @_safe_tool
         def place_equity_order(
             symbol: str,

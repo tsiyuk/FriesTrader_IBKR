@@ -510,7 +510,12 @@ class MoomooBroker(BrokerAdapter):
 
         filters = list(base_filters)
         used_acc_filter = False
-        min_avg_vol = _safe_float(rules.get("min_avg_volume_30d"), 1_000_000.0)
+        raw_min_avg_vol = (
+            rules.get("min_avg_daily_volume")
+            if rules.get("min_avg_daily_volume") is not None
+            else rules.get("min_avg_volume_30d")
+        )
+        min_avg_vol = _safe_float(raw_min_avg_vol, 1_000_000.0)
         if (
             min_avg_vol is not None
             and min_avg_vol > 0
@@ -699,15 +704,32 @@ class MoomooBroker(BrokerAdapter):
         ft = self._load_sdk()
         req_type = request.order_type.strip().lower()
         side = request.side.strip().lower()
-        default_type = self.settings.broker.default_order_type.lower()
+        broker_rules = self.settings.risk_rules.get("broker", {}) if isinstance(self.settings.risk_rules.get("broker"), dict) else {}
+        default_type = (
+            str(broker_rules.get("default_order_type", self.settings.broker.default_order_type)).strip().lower()
+            or self.settings.broker.default_order_type.lower()
+        )
+        raw_collar_bps = broker_rules.get("limit_collar_bps", self.settings.broker.limit_collar_bps)
+        collar_bps = (
+            float(self.settings.broker.limit_collar_bps)
+            if raw_collar_bps is None
+            else float(raw_collar_bps)
+        )
 
         if req_type == "limit":
             if request.limit_price is None or request.limit_price <= 0:
                 raise BrokerUnavailableError("Limit order requires a positive limit_price.")
             return ft.OrderType.NORMAL, round(float(request.limit_price), 2)
 
+        if req_type == "limit_collar":
+            if not reference_price or reference_price <= 0:
+                raise BrokerUnavailableError("Limit collar order requires a positive reference price.")
+            bps = collar_bps / 10_000.0
+            factor = (1.0 + bps) if side == "buy" else max(0.01, 1.0 - bps)
+            return ft.OrderType.NORMAL, round(float(reference_price) * factor, 2)
+
         if default_type == "limit_collar" and reference_price and reference_price > 0:
-            bps = self.settings.broker.limit_collar_bps / 10_000.0
+            bps = collar_bps / 10_000.0
             factor = (1.0 + bps) if side == "buy" else max(0.01, 1.0 - bps)
             return ft.OrderType.NORMAL, round(float(reference_price) * factor, 2)
 

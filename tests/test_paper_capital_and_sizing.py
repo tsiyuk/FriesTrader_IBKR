@@ -357,3 +357,61 @@ def test_configurable_conviction_tier_pct_reloads_and_drives_position_sizing(
     )
     out2 = json.loads(proc2.stdout)
     assert [r["dollar_amount"] for r in out2["results"]] == [3999.99, 2400.0, 1200.0]
+
+
+def test_broker_health_order_gate_telemetry(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _write_rules(tmp_path, env="paper")
+    monkeypatch.setenv("FRIESTRADER_ENV", "paper")
+    monkeypatch.setenv("FRIESTRADER_READ_ONLY", "false")
+    monkeypatch.delenv("FRIESTRADER_ALLOW_PAPER_ORDERS", raising=False)
+    monkeypatch.delenv("FRIESTRADER_SKIP_DRY_RUN_CYCLE_CHECK", raising=False)
+    monkeypatch.delenv("FRIESTRADER_ALLOW_LIVE_ORDERS", raising=False)
+
+    # Blocked initially because execution.mode == dry_run
+    settings_dry = Settings.load(repo_root=tmp_path)
+    broker = _StubPortfolioBroker(
+        Portfolio("SIM-1", "moomoo", "paper", "USD", total_value=1_000_000.0, equity_value=0.0, cash=1_000_000.0)
+    )
+    h_dry = TradingService(settings=settings_dry, broker=broker).broker_health()
+    assert h_dry["order_transmission_allowed"] is False
+    assert h_dry["order_transmission_block_code"] == "EXECUTION_MODE_DRY_RUN"
+    assert h_dry["default_order_type"] == "market"
+    assert h_dry["limit_collar_bps"] == 30
+    assert h_dry["dry_run_min_cycles_before_live"] == 10
+    assert h_dry["skip_dry_run_cycle_check_in_paper"] is False
+
+    # Switch to live execution mode + limit_collar + paper gates enabled
+    rules = json.loads((tmp_path / "risk_rules.json").read_text(encoding="utf-8"))
+    rules["execution"]["mode"] = "live"
+    rules["broker"]["default_order_type"] = "limit_collar"
+    rules["broker"]["limit_collar_bps"] = 45
+    (tmp_path / "risk_rules.json").write_text(json.dumps(rules), encoding="utf-8")
+
+    monkeypatch.setenv("FRIESTRADER_ALLOW_PAPER_ORDERS", "true")
+    h_cycles = TradingService(settings=Settings.load(repo_root=tmp_path), broker=broker).broker_health()
+    assert h_cycles["order_transmission_allowed"] is False
+    assert h_cycles["order_transmission_block_code"] == "INSUFFICIENT_DRY_RUN_CYCLES"
+    assert h_cycles["default_order_type"] == "limit_collar"
+    assert h_cycles["limit_collar_bps"] == 45
+    assert h_cycles["allow_paper_orders"] is True
+    assert h_cycles["skip_dry_run_cycle_check_in_paper"] is False
+
+    monkeypatch.setenv("FRIESTRADER_SKIP_DRY_RUN_CYCLE_CHECK", "true")
+    h_ok = TradingService(settings=Settings.load(repo_root=tmp_path), broker=broker).broker_health()
+    assert h_ok["order_transmission_allowed"] is True
+    assert h_ok["order_transmission_block_code"] is None
+    assert h_ok["order_transmission_block_reason"] is None
+    assert h_ok["skip_dry_run_cycle_check_in_paper"] is True
+
+    # In live environment, skip_dry_run_cycle_check_in_paper MUST always report False and block
+    rules["broker"]["environment"] = "live"
+    (tmp_path / "risk_rules.json").write_text(json.dumps(rules), encoding="utf-8")
+    monkeypatch.setenv("FRIESTRADER_ENV", "live")
+    monkeypatch.setenv("FRIESTRADER_ALLOW_LIVE_ORDERS", "true")
+    live_broker = _StubPortfolioBroker(
+        Portfolio("LIVE-1", "moomoo", "live", "USD", total_value=50_000.0, equity_value=0.0, cash=50_000.0)
+    )
+    h_live = TradingService(settings=Settings.load(repo_root=tmp_path), broker=live_broker).broker_health()
+    assert h_live["skip_dry_run_cycle_check_in_paper"] is False
+    assert h_live["order_transmission_allowed"] is False
+    assert h_live["order_transmission_block_code"] == "INSUFFICIENT_DRY_RUN_CYCLES"

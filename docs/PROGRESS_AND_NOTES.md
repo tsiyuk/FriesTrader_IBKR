@@ -22,7 +22,8 @@
 | `f23c063` | Watchlist 将 `QQQM` 替换为 `QQQ` 并新增 `SOXX`、`SPY`（核心观察池扩至 **18 只**，`IBKR_Holdings` 保持原 10 只）；Substack 升级为 `strict / soft / broad` 中英文软匹配与 8 大主题/行业类别筛选 |
 | `feca937` | 新增严格仅限模拟盘的 **$30,000 虚拟本金预算**（`broker.paper_capital_usd`）与可配置仓位分档（`position_sizing.conviction_tier_pct`），`live` 环境强制忽略，`review_equity_order` 增加 `INSUFFICIENT_PAPER_BUDGET` 硬拦截 |
 | `bb2eaab` / `61826ac` | 将 `get_substack_posts` 必调与汇报模板正式写入 `PHASE_A_TASK.md`；上线 **Research Idea Inbox**（`research_inbox.jsonl` + `friestrader-idea` + 只读 MCP `get_research_inbox` + `friestrader-idea-triage` 技能，支持 GitHub Secret Gist / Telegram 手机转发），已录入 `CRL`（实验猴 NHP 供应链）与 `TSM`（AI 代工瓶颈及 1/14 财报观察） |
-| 本次提交 | 为只读 `friestrader-risk-check` 新增 **Rob Carver 波动率定仓对照表**（含 10% 无交易缓冲带与单日 1σ 美元风险对比）及 **`^VIX / ^VIX3M` 期限结构尾部风险监控** |
+| `94a863a` | 为只读 `friestrader-risk-check` 新增 **Rob Carver 波动率定仓对照表**（含 10% 无交易缓冲带与单日 1σ 美元风险对比）及 **`^VIX / ^VIX3M` 期限结构尾部风险监控** |
+| 本次提交 | 经人工确认下调 `universe.min_avg_daily_volume` 至 `500,000`（并修复 `MoomooBroker.run_scan` 优先读取该字段）、将默认委托切换为保护限价 **`limit_collar`（±30 bps）**、启用仅限模拟盘的 Phase B 自动下单门控（`execution.mode = "live"` + `broker.environment = "paper"` + `friestrader-agy-setup --skip-dry-run-cycle-check` + `broker_health()` 门控遥测）；实盘 `live` 仍保持 10 天无旁路硬锁定 |
 
 ### 2. 本地真实环境验证状态（Windows + WSL2 + Moomoo OpenD + Antigravity Desktop）
 
@@ -56,8 +57,8 @@
 ### 4. 安全红线现状
 
 - `scripts/*.py`（7 个原始确定性风控脚本）：**0 修改**；
-- `risk_rules.json`：`execution.mode == "dry_run"`，`broker.environment == "paper"`；
-- 环境变量门控：`FRIESTRADER_ALLOW_PAPER_ORDERS=false`，`FRIESTRADER_ALLOW_LIVE_ORDERS=false`。
+- `risk_rules.json`：`execution.mode == "live"`（仅限模拟盘，`broker.environment == "paper"`）、`broker.default_order_type == "limit_collar"`（±30 bps）、`universe.min_avg_daily_volume == 500000`、`execution.dry_run_min_cycles_before_live == 10`；
+- 环境变量门控：默认配置与 `.env.example` 保持 `FRIESTRADER_ALLOW_LIVE_ORDERS=false` 与 `FRIESTRADER_ALLOW_PAPER_ORDERS=false`；本地模拟盘由人工执行 `friestrader-agy-setup --target global --allow-paper-orders --skip-dry-run-cycle-check` 开启（实盘绝不允许跳过 10 天门禁）。
 
 ---
 

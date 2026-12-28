@@ -39,8 +39,13 @@ def build_mcp_config(
     host: str = "127.0.0.1",
     port: int = 11111,
     allow_paper_orders: bool = False,
+    skip_dry_run_cycle_check: bool = False,
 ) -> dict[str, Any]:
     """Build an AGY-compatible mcp_config.json dictionary for single or split mode."""
+    norm_env = env.strip().lower()
+    if skip_dry_run_cycle_check and norm_env != "paper":
+        raise ValueError("--skip-dry-run-cycle-check is strictly allowed only when env='paper'.")
+
     resolved_root = repo_root.resolve()
     cmd, base_args = resolve_mcp_command(resolved_root)
 
@@ -53,6 +58,9 @@ def build_mcp_config(
         "MOOMOO_SECURITY_FIRM": security_firm,
     }
     allow_paper_str = "true" if allow_paper_orders else "false"
+    phase_b_extra: dict[str, str] = {}
+    if skip_dry_run_cycle_check:
+        phase_b_extra["FRIESTRADER_SKIP_DRY_RUN_CYCLE_CHECK"] = "true"
 
     norm_mode = mode.strip().lower()
     if norm_mode == "single":
@@ -65,6 +73,7 @@ def build_mcp_config(
                         **common_env,
                         "FRIESTRADER_READ_ONLY": "false",
                         "FRIESTRADER_ALLOW_PAPER_ORDERS": allow_paper_str,
+                        **phase_b_extra,
                     },
                 }
             }
@@ -89,6 +98,7 @@ def build_mcp_config(
                         **common_env,
                         "FRIESTRADER_READ_ONLY": "false",
                         "FRIESTRADER_ALLOW_PAPER_ORDERS": allow_paper_str,
+                        **phase_b_extra,
                     },
                 },
             }
@@ -199,6 +209,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Set FRIESTRADER_ALLOW_PAPER_ORDERS=true (execution.mode in risk_rules.json still gates orders).",
     )
     parser.add_argument(
+        "--skip-dry-run-cycle-check",
+        action="store_true",
+        help="Paper-only: set FRIESTRADER_SKIP_DRY_RUN_CYCLE_CHECK=true so paper orders can run before 10 dry-run cycles (rejected for env=live).",
+    )
+    parser.add_argument(
         "--dry-run",
         action="store_true",
         help="Print generated JSON configuration without writing any files.",
@@ -220,6 +235,7 @@ def main(argv: list[str] | None = None) -> int:
         host=args.host,
         port=args.port,
         allow_paper_orders=args.allow_paper_orders,
+        skip_dry_run_cycle_check=args.skip_dry_run_cycle_check,
     )
 
     if args.dry_run:

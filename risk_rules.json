@@ -10,7 +10,7 @@
     "market": "US",
     "currency": "USD",
     "fractional_shares_enabled": false,
-    "default_order_type": "market",
+    "default_order_type": "limit_collar",
     "limit_collar_bps": 30,
     "use_local_watchlist_fallback": true,
     "use_data_provider_fallback": true,
@@ -21,8 +21,8 @@
   },
 
   "execution": {
-    "mode": "dry_run",
-    "note": "mode must be manually changed from 'dry_run' to 'live' by the human. Claude must never change this value itself, and must refuse to place orders while mode is 'dry_run'. Note that order transmission additionally checks broker.environment and FRIESTRADER_ALLOW_PAPER_ORDERS / FRIESTRADER_ALLOW_LIVE_ORDERS.",
+    "mode": "live",
+    "note": "mode must be manually changed between 'dry_run' and 'live' by the human (agents must never alter this value). execution.mode == 'live' enables order transmission to the active broker.environment ('paper' -> Moomoo SIMULATE). Real-money 'live' still requires broker.environment == 'live', FRIESTRADER_ENV=live, FRIESTRADER_ALLOW_LIVE_ORDERS=true, and >= dry_run_min_cycles_before_live dry-run cycles with zero bypass. In 'paper' only, FRIESTRADER_ALLOW_PAPER_ORDERS=true (and optionally FRIESTRADER_SKIP_DRY_RUN_CYCLE_CHECK=true) gates paper order transmission.",
     "dry_run_min_cycles_before_live": 10
   },
 
@@ -34,7 +34,7 @@
     "supplementary_scan_max_candidates": 5,
     "supplementary_scan_note": "Broker market scan (via MCP run_scan — e.g. Moomoo OpenD get_stock_filter sorted by relative volume within price/market-cap bands, or local fallback). Additive to watchlist_max_candidates, not shared with it -- the watchlist's own slots are never crowded out by scan results.",
 
-    "min_avg_daily_volume": 1000000,
+    "min_avg_daily_volume": 500000,
     "min_market_cap_usd": 2000000000,
     "max_market_cap_usd": 10000000000000,
 

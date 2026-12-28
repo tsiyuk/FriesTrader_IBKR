@@ -107,11 +107,12 @@ Create two recurring jobs using **`time_zone: "America/Chicago"`** so US Dayligh
 
 ## Step 6 — Progression: Dry-Run -> Moomoo Paper -> Live
 
-1. **Dry-Run Validation (`dry_run`)**: Keep `risk_rules.json["execution"]["mode"] = "dry_run"` for at least `dry_run_min_cycles_before_live` (10) cycles and audit `trade_log.jsonl`.
+1. **Dry-Run Validation (`dry_run`)**: Keep `risk_rules.json["execution"]["mode"] = "dry_run"` for at least `dry_run_min_cycles_before_live` (10) cycles and audit `trade_log.jsonl` before enabling real-money trading.
 2. **Moomoo Paper Execution (`TrdEnv.SIMULATE`)**:
-   - Manually change `risk_rules.json["execution"]["mode"]` from `"dry_run"` to `"live"` while keeping `"broker": { "environment": "paper" }`.
-   - Re-run `friestrader-agy-setup --allow-paper-orders` (or set `FRIESTRADER_ALLOW_PAPER_ORDERS=true` in `.env` / plugin env).
-3. **Real Money (`TrdEnv.REAL`)**: Requires ALL gates opened manually (`broker.environment = "live"`, `FRIESTRADER_ENV=live`, `FRIESTRADER_ALLOW_LIVE_ORDERS=true`, `execution.mode = "live"`, 10+ dry-run cycles, and `MOOMOO_UNLOCK_PASSWORD`).
+   - Manually change `risk_rules.json["execution"]["mode"]` from `"dry_run"` to `"live"` while keeping `"broker": { "environment": "paper" }` (recommended `"default_order_type": "limit_collar"` with `"limit_collar_bps": 30`).
+   - Re-run `friestrader-agy-setup --target global --allow-paper-orders` (or append `--skip-dry-run-cycle-check` — strictly rejected for `env=live` — to test paper orders before 10 dry-run days accumulate). For plugin-local config, omit `--target global`.
+   - Restart **AGY Desktop App** so MCP reloads the updated environment variables, then verify `broker_health` reports `environment: "paper"`, `default_order_type: "limit_collar"`, and `order_transmission_allowed: true`.
+3. **Real Money (`TrdEnv.REAL`)**: Requires ALL gates opened manually (`broker.environment = "live"`, `FRIESTRADER_ENV=live`, `FRIESTRADER_ALLOW_LIVE_ORDERS=true`, `execution.mode = "live"`, 10+ dry-run cycles with **zero bypass**, and `MOOMOO_UNLOCK_PASSWORD`).
 
 ---
 

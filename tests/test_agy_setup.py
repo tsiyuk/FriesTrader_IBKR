@@ -124,6 +124,55 @@ def test_agy_setup_plugin_global_backup_and_dry_run(
     assert "friestrader" in merged["mcpServers"]
 
 
+def test_skip_dry_run_cycle_check_paper_only_and_cli(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # Default config omits FRIESTRADER_SKIP_DRY_RUN_CYCLE_CHECK
+    default_single = build_mcp_config(repo_root=tmp_path, mode="single")
+    assert "FRIESTRADER_SKIP_DRY_RUN_CYCLE_CHECK" not in default_single["mcpServers"]["friestrader"]["env"]
+
+    # Paper single mode sets it
+    paper_single = build_mcp_config(
+        repo_root=tmp_path, mode="single", env="paper", allow_paper_orders=True, skip_dry_run_cycle_check=True
+    )
+    assert paper_single["mcpServers"]["friestrader"]["env"]["FRIESTRADER_ALLOW_PAPER_ORDERS"] == "true"
+    assert paper_single["mcpServers"]["friestrader"]["env"]["FRIESTRADER_SKIP_DRY_RUN_CYCLE_CHECK"] == "true"
+    assert paper_single["mcpServers"]["friestrader"]["env"]["FRIESTRADER_ALLOW_LIVE_ORDERS"] == "false"
+
+    # Paper split mode sets it on phase-b ONLY (never phase-a)
+    paper_split = build_mcp_config(
+        repo_root=tmp_path, mode="split", env="paper", allow_paper_orders=True, skip_dry_run_cycle_check=True
+    )
+    assert "FRIESTRADER_SKIP_DRY_RUN_CYCLE_CHECK" not in paper_split["mcpServers"]["friestrader-phase-a"]["env"]
+    assert paper_split["mcpServers"]["friestrader-phase-b"]["env"]["FRIESTRADER_SKIP_DRY_RUN_CYCLE_CHECK"] == "true"
+
+    # Live env strictly rejects --skip-dry-run-cycle-check
+    with pytest.raises(ValueError, match="strictly allowed only when env='paper'"):
+        build_mcp_config(repo_root=tmp_path, mode="single", env="live", skip_dry_run_cycle_check=True)
+
+    # CLI --dry-run emits the paper-only flags safely
+    assert (
+        agy_setup_main(
+            [
+                "--repo-root",
+                str(tmp_path),
+                "--target",
+                "global",
+                "--allow-paper-orders",
+                "--skip-dry-run-cycle-check",
+                "--dry-run",
+            ]
+        )
+        == 0
+    )
+    parsed = json.loads(capsys.readouterr().out)
+    env_out = parsed["mcpServers"]["friestrader"]["env"]
+    assert env_out["FRIESTRADER_ENV"] == "paper"
+    assert env_out["FRIESTRADER_ALLOW_PAPER_ORDERS"] == "true"
+    assert env_out["FRIESTRADER_SKIP_DRY_RUN_CYCLE_CHECK"] == "true"
+    assert env_out["FRIESTRADER_ALLOW_LIVE_ORDERS"] == "false"
+
+
 def test_workspace_agy_customizations_valid() -> None:
     agents_md = ROOT / "AGENTS.md"
     assert agents_md.is_file()
