@@ -9,6 +9,7 @@ This repository includes native support for **Google Antigravity (AGY Desktop Ap
   - [`friestrader-phase-a`](../.agents/skills/friestrader-phase-a/SKILL.md): Steps 1–3 after-close screening & thesis generation.
   - [`friestrader-phase-b`](../.agents/skills/friestrader-phase-b/SKILL.md): Steps 0 & 4–9 post-open risk enforcement, gated execution, and logging.
   - [`friestrader-smoke`](../.agents/skills/friestrader-smoke/SKILL.md): Zero-order OpenD & data connectivity check.
+  - [`friestrader-idea-triage`](../.agents/skills/friestrader-idea-triage/SKILL.md): Fact-check pasted URLs/notes/screenshots and save expiring US tickers into `research_inbox.jsonl` (also usable as a pinned `/friestrader-idea-triage` intake session).
 - **AGY Plugins (`.agents/plugins/`)**: Pre-bundled plugin manifests (shipped `"disabled": true` on clean clones until you install `.venv` and run `friestrader-agy-setup`).
 
 ---
@@ -183,4 +184,9 @@ Mobile forwarding options (set in `.env`, never commit real tokens):
 
 Phase A calls `get_research_inbox(sync_remote=True)` in Step 1. Active non-expired tickers merge additively (`"source": "research_inbox"`, capped at `risk_rules.json` `universe.research_inbox_max_candidates`, default `15`, max `30`) with **zero filter exemptions**; raw mobile notes surface in the report for triage via the `friestrader-idea-triage` skill.
 
+### Dedicated Research Intake Session (`/friestrader-idea-triage`)
 
+Pin one dedicated conversation so you can forward `x.com` links, screenshots, or raw notes anytime without cluttering Phase A/B threads:
+
+- **Option A — Local WSL Desktop Session + Mobile QR `Remote Control` (Recommended, zero git conflicts):** Open a new conversation in AGY Desktop on the `FriesTrader_IBKR` workspace, rename/pin it (e.g. `📥 FriesTrader Research Inbox`), and send `/friestrader-idea-triage` once with a note that this session is dedicated to research intake. Pair your phone via **Remote Control** QR code to paste links/screenshots from mobile straight into local `research_inbox.jsonl` while the laptop is awake.
+- **Option B — Cloud Remote Agent Session (Laptop closed / mobile anywhere):** Open a dedicated remote conversation attached to the GitHub repo and send `/friestrader-idea-triage`; it commits and pushes `research_inbox.jsonl` to GitHub. Before the next local Phase A run on WSL, sync safely with `git pull --autostash` so local uncommitted `trade_log.jsonl` / `pending_proposals.jsonl` are preserved.

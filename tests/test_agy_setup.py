@@ -178,7 +178,7 @@ def test_workspace_agy_customizations_valid() -> None:
     assert agents_md.is_file()
     assert agents_md.stat().st_size < 24_000
 
-    for skill_name in ("friestrader-phase-a", "friestrader-phase-b", "friestrader-smoke"):
+    for skill_name in ("friestrader-phase-a", "friestrader-phase-b", "friestrader-smoke", "friestrader-idea-triage"):
         skill_path = ROOT / ".agents" / "skills" / skill_name / "SKILL.md"
         assert skill_path.is_file()
         text = skill_path.read_text(encoding="utf-8")
