@@ -186,12 +186,14 @@ def _load_qtmath() -> dict[str, Any]:
     try:
         import numpy as np  # type: ignore[import-not-found]
         from qtmath.level03_linear_algebra import (  # type: ignore[import-not-found]
+            constant_correlation_target,
             covariance_matrix,
             ledoit_wolf_covariance,
             pca_components,
             pca_explained_variance,
             portfolio_variance,
             portfolio_volatility,
+            shrink_covariance,
         )
         from qtmath.level05_time_series import (  # type: ignore[import-not-found]
             annualize_vol,
@@ -215,12 +217,14 @@ def _load_qtmath() -> dict[str, Any]:
 
     return {
         "np": np,
+        "constant_correlation_target": constant_correlation_target,
         "covariance_matrix": covariance_matrix,
         "ledoit_wolf_covariance": ledoit_wolf_covariance,
         "pca_components": pca_components,
         "pca_explained_variance": pca_explained_variance,
         "portfolio_variance": portfolio_variance,
         "portfolio_volatility": portfolio_volatility,
+        "shrink_covariance": shrink_covariance,
         "annualize_vol": annualize_vol,
         "simple_returns": simple_returns,
         "alpha": alpha,
@@ -330,6 +334,37 @@ def align_price_series(
     return final_symbols, common_dates, aligned_prices, excluded
 
 
+def constant_correlation_shrinkage_delta(returns: Any) -> float:
+    """Scale-invariant Schafer & Strimmer (2005) analytic correlation shrinkage toward constant correlation."""
+    import numpy as np  # type: ignore[import-not-found]
+
+    r = np.asarray(returns, dtype=float)
+    if r.ndim != 2 or r.shape[0] < 2 or r.shape[1] < 2:
+        return 0.0
+    t, n = r.shape
+    x = r - np.mean(r, axis=0)
+    sd = np.sqrt(np.sum(x ** 2, axis=0) / (t - 1))
+    if np.any(sd <= 0.0):
+        return 0.0
+    z = x / sd
+    c = np.clip((z.T @ z) / (t - 1), -1.0, 1.0)
+    np.fill_diagonal(c, 1.0)
+
+    w_bar = (z.T @ z) / t
+    z2 = z ** 2
+    sq_diff = np.maximum(0.0, (z2.T @ z2) - t * (w_bar ** 2))
+    var_c = (t / ((t - 1) ** 3)) * sq_diff
+    np.fill_diagonal(var_c, 0.0)
+
+    rbar = (float(np.sum(c)) - n) / (n * (n - 1))
+    target = np.full((n, n), rbar, dtype=float)
+    np.fill_diagonal(target, 1.0)
+    denom = float(np.sum((c - target) ** 2))
+    if denom <= 1e-18:
+        return 0.0
+    return float(np.clip(float(np.sum(var_c)) / denom, 0.0, 1.0))
+
+
 def compute_portfolio_risk_report(
     market_values_by_symbol: dict[str, float],
     bars_by_symbol: dict[str, list[HistoricalBar]],
@@ -347,10 +382,16 @@ def compute_portfolio_risk_report(
     ref_vol_annual: float = 0.30,
     buffer_pct: float = 0.10,
     vix_term_structure: dict[str, Any] | None = None,
+    shrinkage_target: str = "constant_correlation",
 ) -> dict[str, Any]:
-    """Compute portfolio correlation, Ledoit-Wolf covariance, PCA, VaR/ES, and beta/alpha via qtmath."""
+    """Compute portfolio correlation, shrunk covariance, PCA, VaR/ES, and beta/alpha via qtmath."""
     if not 0.0 < confidence < 1.0:
         raise ValueError(f"confidence must be in (0, 1), got {confidence}")
+    norm_shrink_target = shrinkage_target.strip().lower()
+    if norm_shrink_target not in {"constant_correlation", "scaled_identity"}:
+        raise ValueError(
+            f"shrinkage_target must be 'constant_correlation' or 'scaled_identity', got {shrinkage_target!r}"
+        )
 
     qm = _load_qtmath()
     np = qm["np"]
@@ -386,8 +427,13 @@ def compute_portfolio_risk_report(
     return_dates = common_dates[1:]
 
     if n_assets >= 2:
-        sigma_lw, lw_delta = qm["ledoit_wolf_covariance"](ret_matrix)
         sigma_sample = qm["covariance_matrix"](ret_matrix, ddof=1)
+        if norm_shrink_target == "constant_correlation":
+            lw_delta = constant_correlation_shrinkage_delta(ret_matrix)
+            f_target = qm["constant_correlation_target"](sigma_sample)
+            sigma_lw = qm["shrink_covariance"](sigma_sample, f_target, lw_delta)
+        else:
+            sigma_lw, lw_delta = qm["ledoit_wolf_covariance"](ret_matrix)
 
         std_lw = np.sqrt(np.clip(np.diag(sigma_lw), 0.0, None))
         denom_lw = np.outer(std_lw, std_lw)
@@ -585,6 +631,7 @@ def compute_portfolio_risk_report(
             "sharpe_annual": round(sr_annual, 6) if sr_annual is not None else None,
             "max_drawdown": round(mdd, 6),
             "ledoit_wolf_shrinkage_delta": round(float(lw_delta), 6),
+            "shrinkage_target": norm_shrink_target,
             "diversification_ratio": round(diversification_ratio, 6),
             "avg_pairwise_correlation": round(avg_pairwise_corr, 6) if avg_pairwise_corr is not None else None,
         },
@@ -833,7 +880,8 @@ def format_risk_report(report: dict[str, Any]) -> str:
         "",
         "--- Portfolio Risk Summary ---",
         f"Daily / Annualized Vol:      {_pct(summary['daily_vol'])} / {_pct(summary['annualized_vol'])}",
-        f"Ledoit-Wolf Shrinkage delta: {_num(summary['ledoit_wolf_shrinkage_delta'], 4)}",
+        f"Ledoit-Wolf Shrinkage delta: {_num(summary['ledoit_wolf_shrinkage_delta'], 4)} "
+        f"({'constant-corr, variances preserved' if summary.get('shrinkage_target') == 'constant_correlation' else 'scaled-identity'})",
         f"Diversification Ratio:       {_num(summary['diversification_ratio'], 2)}x",
         f"Avg Pairwise Correlation:    {_num(summary['avg_pairwise_correlation'], 3)}",
         f"Max Drawdown (window):       {_pct(summary['max_drawdown'])}",
@@ -962,6 +1010,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--lookback-days", type=int, default=180, help="Calendar days of history to pull (default: 180).")
     parser.add_argument("--min-return-obs", type=int, default=30, help="Minimum aligned daily return observations (default: 30).")
     parser.add_argument("--confidence", type=float, default=0.95, help="VaR/ES confidence level in (0, 1) (default: 0.95).")
+    parser.add_argument(
+        "--shrink-target",
+        choices=["constant_correlation", "scaled_identity"],
+        default="constant_correlation",
+        help="Covariance shrinkage target: constant_correlation (preserves per-asset variances, default) or scaled_identity.",
+    )
     parser.add_argument("--rf-annual", type=float, default=0.04, help="Annualized risk-free rate for Sharpe/CAPM (default: 0.04).")
     parser.add_argument("--notional", type=float, default=100_000.0, help="Notional USD for equal-weight sources (default: 100000).")
     parser.add_argument("--capital-usd", type=float, default=None, help="Override account budget USD for volatility-targeted sizing reference.")
@@ -1044,6 +1098,7 @@ def main(argv: list[str] | None = None) -> int:
             ref_vol_annual=args.ref_vol,
             buffer_pct=args.buffer_pct,
             vix_term_structure=vix_info,
+            shrinkage_target=args.shrink_target,
         )
         report["metadata"]["broker"] = broker.name
         report["metadata"]["environment"] = settings.broker.environment

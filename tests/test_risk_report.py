@@ -11,9 +11,12 @@ from typing import Any
 import numpy as np
 import pytest
 from qtmath.level03_linear_algebra import (
+    constant_correlation_target,
+    covariance_matrix,
     ledoit_wolf_covariance,
     pca_explained_variance,
     portfolio_volatility,
+    shrink_covariance,
 )
 from qtmath.level05_time_series import simple_returns
 from qtmath.level08_portfolio_risk import (
@@ -99,9 +102,11 @@ def test_compute_portfolio_risk_report_matches_qtmath_exact() -> None:
     w = np.array([0.4, 0.3, 0.2, 0.1])
     total = 100_000.0
 
-    sigma_lw, lw_delta = ledoit_wolf_covariance(ret_mat)
-    port_vol = portfolio_volatility(w, sigma_lw)
-    pca_shares = pca_explained_variance(sigma_lw)
+    s_samp = covariance_matrix(ret_mat, ddof=1)
+    expected_delta = risk_report.constant_correlation_shrinkage_delta(ret_mat)
+    sigma_cc = shrink_covariance(s_samp, constant_correlation_target(s_samp), expected_delta)
+    port_vol = portfolio_volatility(w, sigma_cc)
+    pca_shares = pca_explained_variance(sigma_cc)
     port_rets = ret_mat @ w
     expected_beta = beta(port_rets, bench_ret)
     expected_alpha = alpha(float(np.mean(port_rets) * 252.0), expected_beta, 0.04, float(np.mean(bench_ret) * 252.0))
@@ -112,8 +117,9 @@ def test_compute_portfolio_risk_report_matches_qtmath_exact() -> None:
     assert report["metadata"]["included_count"] == 4
     assert report["metadata"]["excluded_count"] == 0
     assert report["metadata"]["return_observations"] == 90
+    assert report["portfolio_summary"]["shrinkage_target"] == "constant_correlation"
     assert math.isclose(report["portfolio_summary"]["daily_vol"], port_vol, abs_tol=1e-6)
-    assert math.isclose(report["portfolio_summary"]["ledoit_wolf_shrinkage_delta"], lw_delta, abs_tol=1e-6)
+    assert math.isclose(report["portfolio_summary"]["ledoit_wolf_shrinkage_delta"], expected_delta, abs_tol=1e-6)
     assert math.isclose(report["portfolio_summary"]["max_drawdown"], expected_mdd, abs_tol=1e-6)
     assert math.isclose(report["pca_concentration"]["cov_pc1_share"], float(pca_shares[0]), abs_tol=1e-6)
     assert math.isclose(report["benchmark"]["beta"], expected_beta, abs_tol=1e-6)
@@ -122,10 +128,110 @@ def test_compute_portfolio_risk_report_matches_qtmath_exact() -> None:
     assert math.isclose(report["var_and_es"]["es_1d_usd"], expected_es, abs_tol=0.05)
     assert report["var_and_es"]["es_1d_usd"] > report["var_and_es"]["var_1d_usd"]
 
+    by_sym = {row["symbol"]: row for row in report["assets"]}
+    for i, sym in enumerate(syms):
+        assert math.isclose(by_sym[sym]["daily_vol"], float(np.std(ret_mat[:, i], ddof=1)), abs_tol=1e-6)
+
     assert report["top_correlated_pairs"][0]["pair"] == ["TECH_A", "TECH_B"]
     rc_sum = sum(row["risk_contribution_pct"] for row in report["assets"])
     assert math.isclose(rc_sum, 1.0, abs_tol=1e-4)
     assert 1.0 <= report["pca_concentration"]["effective_independent_bets"] <= 4.0
+
+    # Legacy scaled_identity target remains available and matches qtmath verbatim.
+    legacy = risk_report.compute_portfolio_risk_report(
+        market_values_by_symbol=mvs,
+        bars_by_symbol=bars,
+        benchmark_symbol="QQQM",
+        benchmark_bars=bars["QQQM"],
+        confidence=0.95,
+        rf_annual=0.04,
+        min_return_obs=30,
+        shrinkage_target="scaled_identity",
+    )
+    sigma_lw, lw_delta = ledoit_wolf_covariance(ret_mat)
+    assert legacy["portfolio_summary"]["shrinkage_target"] == "scaled_identity"
+    assert math.isclose(legacy["portfolio_summary"]["daily_vol"], portfolio_volatility(w, sigma_lw), abs_tol=1e-6)
+    assert math.isclose(legacy["portfolio_summary"]["ledoit_wolf_shrinkage_delta"], lw_delta, abs_tol=1e-6)
+
+    with pytest.raises(ValueError, match="shrinkage_target"):
+        risk_report.compute_portfolio_risk_report(
+            market_values_by_symbol=mvs,
+            bars_by_symbol=bars,
+            shrinkage_target="invalid_target",
+        )
+
+
+def test_extreme_outlier_asset_preserves_individual_vols_and_sizing() -> None:
+    rng = np.random.default_rng(7)
+    t = 124
+    m = rng.normal(0.001, 0.015, size=t)
+    mrna = 1.2 * m + rng.normal(0.005, 0.045, size=t)
+    mrna[80] += 1.65  # single-day biotech jump -> >200% annualized vol
+
+    bars = {
+        "QQQ": _make_bars_from_returns(m, 500.0),
+        "VST": _make_bars_from_returns(1.1 * m + rng.normal(0.001, 0.025, size=t), 145.0),
+        "BEP": _make_bars_from_returns(0.45 * m + rng.normal(0.0005, 0.015, size=t), 35.0),
+        "MRNA": _make_bars_from_returns(mrna, 100.0),
+        "U": _make_bars_from_returns(0.7 * m + rng.normal(0.001, 0.032, size=t), 30.0),
+        "SPCX": _make_bars_from_returns(1.3 * m + rng.normal(0.002, 0.032, size=t), 120.0),
+        "AMZN": _make_bars_from_returns(0.85 * m + rng.normal(0.0005, 0.016, size=t), 220.0),
+        "META": _make_bars_from_returns(0.9 * m + rng.normal(0.0005, 0.018, size=t), 600.0),
+    }
+    mvs = {
+        "VST": 7_700.0,
+        "BEP": 4_900.0,
+        "MRNA": 4_300.0,
+        "U": 4_600.0,
+        "SPCX": 4_500.0,
+        "AMZN": 2_100.0,
+        "META": 1_900.0,
+    }
+
+    report = risk_report.compute_portfolio_risk_report(
+        market_values_by_symbol=mvs,
+        bars_by_symbol=bars,
+        benchmark_symbol="QQQ",
+        benchmark_bars=bars["QQQ"],
+        account_budget_usd=30_000.0,
+        ref_vol_annual=0.30,
+    )
+    by_sym = {row["symbol"]: row for row in report["assets"]}
+    sizing_by_sym = {row["symbol"]: row for row in report["volatility_sizing"]["rows"]}
+
+    # Standalone volatilities match exact sample stds without MRNA variance bleeding into low-vol names.
+    for sym in ("BEP", "AMZN", "META", "MRNA"):
+        rets = simple_returns([b.close_price for b in bars[sym]])
+        expected_ann_vol = float(np.std(rets, ddof=1) * math.sqrt(252.0))
+        assert math.isclose(by_sym[sym]["annualized_vol"], expected_ann_vol, abs_tol=1e-4)
+
+    assert by_sym["BEP"]["annualized_vol"] < 0.40
+    assert by_sym["AMZN"]["annualized_vol"] < 0.40
+    assert by_sym["MRNA"]["annualized_vol"] > 2.0
+    assert report["assets"][0]["symbol"] == "MRNA"
+    assert report["pca_concentration"]["effective_independent_bets"] < 6.8
+    assert report["top_correlated_pairs"][0]["shrunk_correlation"] > 0.05
+
+    assert sizing_by_sym["BEP"]["vol_scale"] > 0.60
+    assert sizing_by_sym["AMZN"]["vol_scale"] > 0.60
+    assert sizing_by_sym["MRNA"]["vol_scale"] == 0.20
+    assert sizing_by_sym["MRNA"]["buffer_action"] == "TRIM"
+
+    # Regression proof: legacy scaled_identity inflates BEP volatility severely on the same returns.
+    legacy = risk_report.compute_portfolio_risk_report(
+        market_values_by_symbol=mvs,
+        bars_by_symbol=bars,
+        benchmark_symbol="QQQ",
+        benchmark_bars=bars["QQQ"],
+        shrinkage_target="scaled_identity",
+    )
+    legacy_by_sym = {row["symbol"]: row for row in legacy["assets"]}
+    assert legacy_by_sym["BEP"]["annualized_vol"] > 0.70
+
+    # N=2 edge case: F_cc == S identically, so correlation shrinkage delta is cleanly 0.0.
+    r_two = rng.normal(0.0, 0.02, size=(90, 2))
+    assert risk_report.constant_correlation_shrinkage_delta(r_two) == 0.0
+    assert risk_report.constant_correlation_shrinkage_delta(r_two[:, :1]) == 0.0
 
 
 def test_short_history_ipo_excluded_and_weights_renormalized() -> None:
