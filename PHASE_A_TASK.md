@@ -129,7 +129,7 @@ Use the ~210-day price history per candidate already pulled in Step 1
 (`get_equity_historicals`) — no second pull needed; take its most recent
 60 calendar days' worth of bars for the signal below. Never reuse
 `close_60d_ago`, `latest_close`, or any other historicals-derived value
-from a prior run's `pending_proposals.jsonl` or `trade_log.jsonl`, even
+from a prior run's `pending_proposals.jsonl`, `journal/`, or `trade_log.jsonl`, even
 if today's figure looks unchanged from yesterday's — every number in `signal_check`
 must come from this run's own tool call. Whether it's worth a news
 search is mechanical, against `risk_rules.json`'s `signal_thresholds` —
@@ -204,12 +204,16 @@ searches) and produce a thesis every run — this is what makes
 signal would otherwise go unnoticed.
 
 **Before researching a held position, pull its immediately prior
-thesis** — the last `"stage": "thesis"` line logged for this symbol,
-from the most recent prior commit to `pending_proposals.jsonl` that has
-one (walk back through `pending_proposals.jsonl`'s commit history; don't
+thesis** — the last `"stage": "thesis"` line logged for this symbol.
+Look in the append-only decision journal first (`journal/decisions-*.jsonl`,
+`"kind": "decision"` lines whose `record.stage == "thesis"` and
+`record.symbol` matches, newest `run_date` first); if the journal has
+none yet, fall back to the most recent prior commit to
+`pending_proposals.jsonl` that has one (walk back through
+`pending_proposals.jsonl`'s commit history). Either way, don't
 look back further than this holding period's start, i.e. stop at a
-commit before the position was last closed to zero, same scoping used
-elsewhere in this pipeline). Note any counter-evidence or `risk_flags`
+run before the position was last closed to zero, same scoping used
+elsewhere in this pipeline. Note any counter-evidence or `risk_flags`
 it named — this feeds the `high`-conviction check in Step 3. This is
 **not** carrying forward the conviction rating itself (Step 3 still
 rates conviction fresh, from only this run's own research) — it's
@@ -395,8 +399,10 @@ secondary write-up of it.
 ## Output
 
 **Overwrite `pending_proposals.jsonl` at the start of this run** — it
-should hold only today's candidates; history remains auditable via
-`trade_log.jsonl`, which Phase B writes to when acting on a proposal.
+should hold only today's candidates. History is preserved by the
+append-only decision journal (see **Archive to the decision journal**
+below) and by `trade_log.jsonl`, which Phase B writes to when acting on
+a proposal.
 
 Every line needs a real `"timestamp"` (`HH:mm:ss`, e.g. via
 `TZ='America/Chicago' date +'%H:%M:%S'` — never guessed) alongside
@@ -406,8 +412,12 @@ never used for idempotency or other logic.
 Write:
 - One `"stage": "screened"` line per candidate (`passed_filters`,
   `source` (`"watchlist"`, `"market_scan"`, or `"research_inbox"`), `avg_volume`,
-  `market_cap`, `reason` if rejected — shape matches
-  `trade_log_template.jsonl`), plus `"signal_check"` noting which Step 2
+  `market_cap`, `latest_close`, `reason` if rejected — shape matches
+  `trade_log_template.jsonl`). `latest_close` is the most recent daily
+  close from **this run's own** Step 1 `get_equity_historicals` pull (or
+  `null` plus a short `latest_close_note` if that pull failed) — it is a
+  point-in-time reference price for later outcome attribution only and
+  never feeds any decision. Plus `"signal_check"` noting which Step 2
   threshold(s) triggered, **each ratio paired with its raw inputs**
   (examples below) so the arithmetic is checkable — raw numbers must be
   this run's actual pulled values, never back-computed to fit a
@@ -451,6 +461,33 @@ appends each symbol's own thesis `conviction` as `"<symbol>
 carry a conviction too, it's just not decision-relevant there. No other
 reason/detail fields — a quick-glance list, not a substitute for the
 thesis lines.
+
+### Archive to the decision journal
+
+Once `pending_proposals.jsonl` is complete and every line parses, archive
+it into the append-only research memory (never edit `journal/` by hand):
+```
+python -m friestrader.decision_journal archive
+```
+(use the same Python interpreter as `friestrader.clock`). Read its JSON
+stdout verbatim: `"status": "archived"` or `"already_archived"` is
+success; report its `run_id` and any `warnings` in the run summary.
+`"status": "error"` (exit code 2) means `pending_proposals.jsonl` is
+malformed — nothing was archived; fix the file (it's this run's own
+output) and re-run the archive command once. If it still fails, report
+the errors verbatim rather than writing to `journal/` manually.
+
+### Saving to the repo (local commit only)
+
+If this checkout is a git repo, commit the run artifacts locally — Phase
+B's commit step pushes them along with its own:
+```
+python -m friestrader.git_sync --no-push --message "Phase A run <date> <timestamp>" --paths pending_proposals.jsonl journal
+```
+It only ever commits allowlisted run artifacts. Report its JSON result;
+a non-zero exit is a reporting item, not a reason to retry with raw git
+commands. **Never** run `git checkout`, `git switch`, `git reset`,
+`git stash`, `git merge`, `git branch -f`, or any force-push.
 
 ## Hard stop
 

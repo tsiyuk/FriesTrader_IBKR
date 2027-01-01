@@ -201,11 +201,16 @@ example, and automatic `TradingService` fallbacks.
 
 - **Phase A (Screen & Thesis — ~4:30pm US Central after close)**: hand
   Claude Code [`PHASE_A_TASK.md`](PHASE_A_TASK.md) with
-  `friestrader-phase-a` attached. Outputs `pending_proposals.jsonl`.
+  `friestrader-phase-a` attached. Outputs `pending_proposals.jsonl` and
+  archives it into the append-only decision journal
+  (`journal/decisions-YYYY-MM.jsonl`, via `python -m friestrader.decision_journal archive`).
 - **Phase B (Re-verify, Risk Check, Order Execution — ~8:35am US Central
   shortly after open)**: hand Claude Code [`PHASE_B_TASK.md`](PHASE_B_TASK.md)
   with `friestrader-phase-b` attached. Runs [`scripts/*.py`](scripts/)
-  verbatim and appends to `trade_log.jsonl` + `trade_log_recent.md`.
+  verbatim and appends to `trade_log.jsonl` + `trade_log_recent.md`, then
+  commits/pushes to the current branch via `python -m friestrader.git_sync`.
+- **Heartbeat (read-only, any time)**: `python -m friestrader.heartbeat --format text`
+  flags missed Phase A/B runs, unpushed commits, and uncommitted run artifacts.
 
 ### Routine prompt templates
 

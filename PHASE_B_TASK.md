@@ -707,18 +707,29 @@ ever disagree, trust `trade_log.jsonl`.
 
 ### Saving to the repo
 
-Once everything above is written, commit and push. This works whether
-the checkout is on `main` or a detached HEAD — don't check which, and
-don't try to fix it:
+Once everything above is written, commit and push with the branch-aware
+helper (same Python interpreter as `friestrader.clock`). It pushes `HEAD`
+to the **current branch's upstream** (never a hard-coded `main`), commits
+only allowlisted run artifacts, and on a detached HEAD keeps the commit
+local instead of failing — don't check the branch yourself, and don't try
+to fix it:
+```
+python -m friestrader.git_sync --message "Phase B run <date> <timestamp>" --paths trade_log.jsonl trade_log_recent.md pending_proposals.jsonl journal
+```
+Read its JSON stdout verbatim and report `committed`, `pushed`,
+`target_branch`, and any `push_skipped_reason`/`error` in the final
+summary. If the first push is rejected it already runs
+`git pull --rebase --autostash` once and retries once; exit code 1 means
+the push still failed — stop retrying, report the exact `error`. The
+commit stays local, so it can still be recovered.
+
+Only if the helper itself cannot be run (e.g. import error), fall back to:
 ```
 git add trade_log.jsonl trade_log_recent.md
-git commit -m "Phase B run <date> <timestamp>"
-git push origin HEAD:main
+git commit -m "Phase B run <date> <timestamp>" -- trade_log.jsonl trade_log_recent.md
+BRANCH=$(git symbolic-ref --quiet --short HEAD) && git push origin "HEAD:$BRANCH"
 ```
-If the push is rejected, run `git pull --rebase origin main` once, then
-`git push origin HEAD:main` once more. If it still fails, stop retrying
-and report the exact error in the final summary. The commit stays
-local, so it can still be recovered.
+(on a detached HEAD the last line simply skips the push — report that).
 **Never** run `git checkout`, `git switch`, `git reset`, `git stash`,
 `git merge`, `git branch -f`, or any force-push to "fix" branch state.
 In an unattended run these can be blocked by the permission system,

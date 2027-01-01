@@ -44,6 +44,9 @@ friestrader-sync-paper = "friestrader.sync_positions:main"
 friestrader-risk-check = "friestrader.risk_report:main"
 friestrader-substack = "friestrader.data.substack:main"
 friestrader-idea = "friestrader.data.research_inbox:main"
+friestrader-journal = "friestrader.decision_journal:main"
+friestrader-git-sync = "friestrader.git_sync:main"
+friestrader-heartbeat = "friestrader.heartbeat:main"
 
 [tool.setuptools]
 package-dir = { "" = "src" }

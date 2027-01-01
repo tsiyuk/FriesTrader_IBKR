@@ -37,4 +37,5 @@ Performs **Steps 0 and 4–9** of [PHASE_B_TASK.md](../../../PHASE_B_TASK.md).
 5. **Log & verify (Step 9):**
    - Append all stage entries and one final `cycle_summary` line to `trade_log.jsonl`.
    - Regenerate `trade_log_recent.md` summarizing only what actually occurred this cycle.
-   - If git automation is enabled: `git add trade_log.jsonl trade_log_recent.md && git commit -m "Phase B run <date> <timestamp>"`.
+   - Commit & push (when the checkout is a git repo): `python -m friestrader.git_sync --message "Phase B run <date> <timestamp>" --paths trade_log.jsonl trade_log_recent.md pending_proposals.jsonl journal`. It pushes `HEAD` to the **current branch's upstream** (never hard-coded `main`), retries once via `pull --rebase --autostash`, keeps the commit local on detached HEAD, and never force-pushes. Report its JSON (`committed`, `pushed`, `target_branch`, `error`) verbatim; exit 1 = stop and report, don't retry with raw git.
+   - Finish with `python -m friestrader.heartbeat --format text` (read-only) and include its Overall line plus any `WARNING:` lines (stale phase, unpushed commits, uncommitted run artifacts) in the final summary.

@@ -11,6 +11,10 @@ This repository includes native support for **Google Antigravity (AGY Desktop Ap
   - [`friestrader-smoke`](../.agents/skills/friestrader-smoke/SKILL.md): Zero-order OpenD & data connectivity check.
   - [`friestrader-idea-triage`](../.agents/skills/friestrader-idea-triage/SKILL.md): Fact-check pasted URLs/notes/screenshots and save expiring US tickers into `research_inbox.jsonl` (also usable as a pinned `/friestrader-idea-triage` intake session).
 - **AGY Plugins (`.agents/plugins/`)**: Pre-bundled plugin manifests (shipped `"disabled": true` on clean clones until you install `.venv` and run `friestrader-agy-setup`).
+- **Research memory & ops helpers (stdlib, zero orders)**:
+  - `python -m friestrader.decision_journal archive` (`friestrader-journal`): Phase A archives every day's full `pending_proposals.jsonl` (incl. `rejected` / `no_signal` / `avoid`, each with a point-in-time `latest_close`) plus config hashes, git HEAD and the research-inbox ideas active that day into append-only `journal/decisions-YYYY-MM.jsonl`. `... runs --limit 10` lists archived runs.
+  - `python -m friestrader.git_sync` (`friestrader-git-sync`): branch-aware commit/push used by Phase A (local commit) and Phase B (push to the current branch's upstream, never hard-coded `main`; allowlisted run artifacts only; one `pull --rebase --autostash` retry; no force/reset).
+  - `python -m friestrader.heartbeat --format text` (`friestrader-heartbeat`): read-only check that the scheduled Phase A (16:30 CT) / Phase B (08:35 CT) runs produced output for the latest NYSE trading day, plus unpushed commits / uncommitted run artifacts. Exit code 1 = stale.
 
 ---
 
