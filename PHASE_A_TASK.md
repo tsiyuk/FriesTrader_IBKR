@@ -146,6 +146,18 @@ needed):
    and note it rather than skipping.
 2. **Volume spike**: `latest_volume / average_volume_30_days >= signal_thresholds.volume_spike_multiple`
    (both from Step 1's `get_equity_fundamentals` call).
+   **Quad-witching annotation (flag, don't filter):** if this run's
+   `friestrader.clock` output has `"is_quad_witching": true` (quarterly
+   Mar/Jun/Sep/Dec index-option/future expiration, when S&P quarterly
+   rebalances and the Nasdaq-100 annual reconstitution settle at the
+   close), market-wide volume is mechanically inflated — ~20% of the
+   2-year signal study's volume-spike onsets fell on these ~8 sessions
+   (docs/research/signal_study_2026-12-31.md). Never decide this by
+   reading a calendar yourself; use the clock field. The threshold, the
+   qualification itself, and the magnitude score below are **unchanged**
+   — just append ` [quad_witching: expiry/index-rebalance volume]` to
+   that candidate's `volume_spike` `signal_check` entry (example below)
+   and treat it per Step 3's quad-witching note.
 3. **Near a 52-week extreme**: `(high_52_weeks - current_price) / high_52_weeks <= signal_thresholds.pct_from_52wk_extreme`
    **or** `(current_price - low_52_weeks) / low_52_weeks <= signal_thresholds.pct_from_52wk_extreme`
    (`high_52_weeks`/`low_52_weeks` from Step 1's `get_equity_fundamentals`
@@ -239,6 +251,15 @@ resurface it on its own.
   `high`'s primary/wire source requirement on their own, never substitute for
   `get_earnings_results` EPS comparisons, and never override Step 1–2
   mechanical filters, `risk_rules.json`, or `scripts/*.py`.
+
+**Quad-witching volume note:** a `volume_spike` carrying Step 2's
+`[quad_witching: ...]` annotation is **not** evidence of a catalyst by
+itself (expiry/rebalance flows, not news). Never cite that volume as
+confirming evidence in `thesis`; if it's the candidate's only triggered
+signal, say so explicitly in the thesis and let the conviction rubric
+below decide on the research alone (which already excludes technical
+patterns and volume as catalysts). This changes no threshold, filter,
+or rubric rule.
 
 For each flagged candidate, produce the thesis record from `README.md`
 (symbol, date, thesis, conviction, invalidation, direction).
@@ -424,6 +445,8 @@ Write:
   percentage:
   - `"price_move_60d: 0.2925 (close_60d_ago: 424.10 -> latest_close: 548.13)"`
   - `"volume_spike: 2.3x (latest_volume: 68000000 / avg_volume_30d: 29421634)"`
+  - `"volume_spike: 2.1x (latest_volume: 61800000 / avg_volume_30d: 29421634) [quad_witching: expiry/index-rebalance volume]"`
+    — only when the clock's `is_quad_witching` is true (Step 2)
   - `"near_52wk_high: 0.02 (current_price: 314.86 / high_52_weeks: 321.00)"`
   - `"none"` if it didn't qualify for a thesis this run — no raw values
     needed in that case.

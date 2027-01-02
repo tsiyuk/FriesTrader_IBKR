@@ -64,6 +64,8 @@
 ## 建议的后续（只读、不改阈值）
 
 1. **影子账本**：Phase B 把被门控拦截的候选写进 decision journal（已有日志结构），20 个交易日后自动回看其表现，用**前瞻数据**检验模式 1 和 2，而不是继续在历史上挖
+   - ✅ 已实现（2027-01-02）：拦截记录本来就在 `trade_log.jsonl` 的 `risk_check` 行里，无需第二份日志；新增只读 `friestrader-shadow-book` 重建候选并前瞻对比，拦截行补充结构化字段（`blocking_condition` / `fresh_ask` / `gap_pct` / `extension_pct`，照抄 `entry_gate.py`）
 2. Phase A 的 `signal_reason` 标注四巫日放量（文档级改动，需你同意）
+   - ✅ 已实现（2027-01-02，已获同意）：`friestrader.clock` 输出 `is_quad_witching`（季月第三个周五，遇假日提前），Phase A 在 `volume_spike` 的 `signal_check` 后追加 `[quad_witching: ...]`，研究时不把该放量当催化剂证据；阈值、打分不变
 3. journal 积累 ≥60 个交易日后重跑本研究，并加上点时财报门控
 4. 如需更完整的回测，可在此基础上模拟止损/止盈（`stop_loss.py` / `take_profit.py` 原样调用）

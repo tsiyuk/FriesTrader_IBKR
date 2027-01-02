@@ -94,6 +94,41 @@ def trading_days_between(start: date, end: date) -> int:
     return count
 
 
+def add_trading_days(start: date, n: int) -> date:
+    """Return the NYSE trading day ``n`` trading days after ``start`` (``n`` >= 0; 0 returns ``start``)."""
+    cur = start
+    left = n
+    while left > 0:
+        cur += timedelta(days=1)
+        if is_nyse_trading_day(cur):
+            left -= 1
+    return cur
+
+
+QUARTERLY_EXPIRATION_MONTHS = (3, 6, 9, 12)
+
+
+def quarterly_expiration_date(year: int, month: int) -> date:
+    """Quarterly index-derivative expiration ("quad/triple witching") for a Mar/Jun/Sep/Dec month.
+
+    The third Friday of the month; if that Friday is an NYSE holiday the expiration
+    moves to the preceding trading day (e.g. Juneteenth 2026 -> Thursday 2026-06-18).
+    S&P quarterly rebalances and the annual Nasdaq-100 reconstitution take effect at
+    this session's close, so exchange volume is mechanically inflated market-wide.
+    """
+    if month not in QUARTERLY_EXPIRATION_MONTHS:
+        raise ValueError(f"quarterly expirations are in months {QUARTERLY_EXPIRATION_MONTHS}, got {month}")
+    d = _nth_weekday(year, month, 4, 3)
+    while not is_nyse_trading_day(d):
+        d -= timedelta(days=1)
+    return d
+
+
+def is_quad_witching(d: date) -> bool:
+    """True if ``d`` is a quarterly expiration session (see :func:`quarterly_expiration_date`)."""
+    return d.month in QUARTERLY_EXPIRATION_MONTHS and d == quarterly_expiration_date(d.year, d.month)
+
+
 def parse_iso_date(value: str | None) -> date | None:
     """Parse the leading YYYY-MM-DD component from an ISO date/timestamp string."""
     if not value or not isinstance(value, str):

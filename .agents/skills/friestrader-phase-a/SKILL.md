@@ -20,6 +20,7 @@ Performs **only Steps 1–3** of [PHASE_A_TASK.md](../../../PHASE_A_TASK.md).
 1. **Get real `America/Chicago` date and time** via shell (works on Windows, macOS, and Linux):
    - Use the project's active/configured Python environment: `python -m friestrader.clock` (or `<venv>/bin/python -m friestrader.clock` such as `.venv/bin/python` or `moomoo_env/bin/python`; `<venv>\Scripts\python.exe -m friestrader.clock` on Windows; fallback `python3 -m friestrader.clock`).
    - Use its `date` (`YYYY-MM-DD`) and `timestamp` (`HH:mm:ss`) on every JSONL line written.
+   - Keep its `is_quad_witching` flag: when `true`, annotate every `volume_spike` `signal_check` with ` [quad_witching: expiry/index-rebalance volume]` and never cite that volume as catalyst evidence (PHASE_A_TASK.md Step 2/3). Thresholds and the magnitude score are unchanged.
 2. **Confirm broker state:** Call `broker_health` via MCP and verify the active `broker` and `environment` (`paper` vs `live`).
 3. **Read rules fresh:** Read [risk_rules.json](../../../risk_rules.json) fresh from disk (do not cache across runs).
 4. **Execute Steps 1–3 of `PHASE_A_TASK.md` in full:**

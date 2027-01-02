@@ -534,6 +534,20 @@ false, "proposal_date": "<candidate's date>"` line per entry in
   (<timing>) after the <thesis_date> thesis -- buy skipped until a new
   thesis"` (add `"position_action": "top_up"` if it's a top-up candidate)
 
+**Structured fields on every buy-gate block line (audit only):** in
+addition to the reason text, each of these `passed: false` lines also
+carries `"blocking_condition": "<the entry_gate.py key it's logging>"`,
+`"fresh_ask": <the --fresh-ask you passed>`, `"thesis_price": <the
+--thesis-price you passed>`, and — copied **verbatim** from this run's
+`entry_gate.py` JSON, never recomputed or rounded by hand —
+`"gap_pct": <entry_price_gap.gap_pct>`, `"extension_pct":
+<entry_extension.extension_pct>`, `"moving_avg":
+<entry_extension.moving_avg>`. These fields never change the decision
+above; they exist so the read-only shadow book (`python -m
+friestrader.shadow_book`, run manually or weekly by the human operator —
+**never** inside a Phase A/B run) can follow blocked candidates forward
+against approved ones. Example shape: `trade_log_template.jsonl`.
+
 **If `passed` is true but `entry_price_gap.gap_pct` is still
 non-trivial**, re-check against the thesis's `invalidation` criteria —
 same sourcing rules as Phase A's thesis `sources` field (prefer

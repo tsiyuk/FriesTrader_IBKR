@@ -127,6 +127,26 @@ pip install -e ".[data,quant]"
 friestrader-signal-study --years 2 --control-file research/control_pools/nasdaq100_2026-12-21.txt
 ```
 
+Read-only **shadow book** (forward check of Phase B's gate decisions, 0 orders): groups
+`trade_log.jsonl`'s buy-side `risk_check` lines into one candidate per (decision date,
+symbol) — approved / gate-blocked / capacity-blocked / ... — and follows each from the
+decision-day open to the close 5/10/20 trading days later vs QQQ (MAE from intraday lows).
+Unfinished horizons are listed as pending with their due date. It tests the signal study's
+two hypotheses (entry_extension blocks keep running; entry_price_gap blocks mostly cut
+drawdown) on live data; run it by hand or weekly, never inside a Phase A/B run, and never
+change thresholds from it without explicit human approval. Output:
+`reports/shadow_book/<asof>/` (git-ignored).
+
+```bash
+pip install -e ".[data,quant]"
+friestrader-shadow-book                      # as of today's America/Chicago date
+friestrader-shadow-book --asof 2027-02-01 --horizons 5,10,20
+```
+
+Phase A also reads `is_quad_witching` from `python -m friestrader.clock` (quarterly
+Mar/Jun/Sep/Dec expiration, holiday-shifted) and annotates volume-spike signals on those
+sessions — annotation only, no threshold or scoring change.
+
 ### 2c. Optional: Free/public Substack RSS feeds (`get_substack_posts`)
 
 Track free Substack columns with stdlib-only RSS/Atom parsing (zero extra dependencies, zero login) and expose them to Phase A research via the read-only `get_substack_posts` MCP tool:

@@ -48,6 +48,7 @@ friestrader-journal = "friestrader.decision_journal:main"
 friestrader-git-sync = "friestrader.git_sync:main"
 friestrader-heartbeat = "friestrader.heartbeat:main"
 friestrader-signal-study = "friestrader.signal_study:main"
+friestrader-shadow-book = "friestrader.shadow_book:main"
 
 [tool.setuptools]
 package-dir = { "" = "src" }

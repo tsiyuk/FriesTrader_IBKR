@@ -8,12 +8,15 @@ import sys
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from friestrader.calendar import is_nyse_trading_day, parse_iso_date, trading_days_between
+from friestrader.calendar import is_nyse_trading_day, is_quad_witching, parse_iso_date, trading_days_between
 
 
-def get_clock_snapshot(tz_name: str = "America/Chicago") -> dict[str, object]:
-    """Return the current date, weekday, HH:mm:ss timestamp, Monday flag, and NYSE trading-day status."""
-    now = datetime.now(ZoneInfo(tz_name))
+def get_clock_snapshot(tz_name: str = "America/Chicago", now: datetime | None = None) -> dict[str, object]:
+    """Return the current date, weekday, HH:mm:ss timestamp, Monday flag, NYSE trading-day and quad-witching status.
+
+    ``now`` is for tests only; production callers rely on the real wall clock.
+    """
+    now = datetime.now(ZoneInfo(tz_name)) if now is None else now.astimezone(ZoneInfo(tz_name))
     weekday = now.strftime("%A")
     return {
         "timezone": tz_name,
@@ -22,6 +25,7 @@ def get_clock_snapshot(tz_name: str = "America/Chicago") -> dict[str, object]:
         "timestamp": now.strftime("%H:%M:%S"),
         "is_monday": weekday == "Monday",
         "is_nyse_trading_day": is_nyse_trading_day(now.date()),
+        "is_quad_witching": is_quad_witching(now.date()),
     }
 
 

@@ -32,6 +32,7 @@ Performs **Steps 0 and 4–9** of [PHASE_B_TASK.md](../../../PHASE_B_TASK.md).
 4. **Enforce buy-side gate, ranking, sizing & execution (Steps 7–8):**
    - Run Monday weekend-gap news check if `is_monday` is true.
    - Run `entry_gate.py` per candidate using `get_earnings_results`'s deterministic `trading_days_to_next_earnings` (or `python -m friestrader.clock --trading-days-to <date>`) instead of counting trading days by hand, and run `pnl_pct.py` for daily/weekly drawdown halt checks.
+   - On every buy-gate block, each `risk_check` `passed: false` line also carries the structured fields from PHASE_B_TASK.md Step 7 — `blocking_condition` (the entry_gate key), `fresh_ask`, `thesis_price`, and `gap_pct` / `extension_pct` / `moving_avg` copied **verbatim** from `entry_gate.py`'s JSON (never recomputed). They feed the read-only `friestrader-shadow-book` review; never run that review inside a trading run or let it influence this cycle's decisions.
    - Pipe candidates through `rank_candidates.py | position_sizing.py` verbatim, passing `--conviction-pct` from `broker_health.conviction_pct_arg` (or `risk_rules.json` `position_sizing.conviction_tier_pct` read fresh; defaults `"high:0.20,medium:0.12,low:0.06"`).
    - Execute approved buys via `review_equity_order` -> live-order gate (`order_transmission_allowed` + paper-only `skip_dry_run_cycle_check_in_paper`) -> `place_equity_order` -> `get_equity_orders`. Handle `INSUFFICIENT_FOR_WHOLE_SHARE` and `INSUFFICIENT_PAPER_BUDGET` alerts verbatim as rejected (`"placed": false`).
 5. **Log & verify (Step 9):**
