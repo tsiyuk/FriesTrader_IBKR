@@ -116,6 +116,17 @@ friestrader-risk-check --broker moomoo --source seed
 friestrader-risk-check --broker moomoo --source watchlist --json
 ```
 
+Read-only **Step 2 signal event study** (yfinance daily bars, no broker, 0 orders;
+thresholds read from `risk_rules.json`, `scripts/entry_gate.py` invoked verbatim;
+descriptive evidence only — never a basis for changing thresholds without human
+approval). Output goes to `reports/signal_study/<end>/` (git-ignored); findings
+are summarised in `docs/research/`:
+
+```bash
+pip install -e ".[data,quant]"
+friestrader-signal-study --years 2 --control-file research/control_pools/nasdaq100_2026-12-21.txt
+```
+
 ### 2c. Optional: Free/public Substack RSS feeds (`get_substack_posts`)
 
 Track free Substack columns with stdlib-only RSS/Atom parsing (zero extra dependencies, zero login) and expose them to Phase A research via the read-only `get_substack_posts` MCP tool:

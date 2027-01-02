@@ -12,3 +12,6 @@ dist/
 .agents/plugins/*/mcp_config.json
 *.bak
 .friestrader_inbox_state.json
+
+# Local research output (regenerable; summarised in docs when useful)
+reports/

@@ -106,6 +106,7 @@
 - [ ] **阶段 1（当前）**：通过桌面版 `/automation` 每日定时跑通 **10+ 个交易日 `dry_run`**，积累真实 `trade_log.jsonl` 与 `trade_log_recent.md`；每周顺手跑一次 `friestrader-risk-check --broker moomoo --source seed --capital-usd 30000` 监控组合风险集中度、波动率定仓参考及 VIX 期限结构。
 - [x] **研究记忆与运维（2027-01-01）**：新增只追加的决策日志 `journal/decisions-YYYY-MM.jsonl`（Phase A 每日全量候选 + `latest_close` 参考价 + 配置哈希 + 当日活跃 research inbox），分支感知的 `friestrader.git_sync`（修复 Phase B 推送 `HEAD:main` 的 exit 128），以及只读的 `friestrader.heartbeat`（漏跑 / 未推送 / 未提交告警）。
 - [ ] **下一步（积累 10–20 个交易日 journal 后）**：只读复盘报告——按 `rejected` / `no_signal` / `avoid` / `long` / 被 gate 拦截 / research inbox 来源分桶，统计决策后 5 / 20 个交易日收益 vs QQQ。
+- [x] **Step 2 信号事件研究（2027-01-02，只读）**：`friestrader-signal-study`（`src/friestrader/signal_study.py`）用 2 年日线 + Nasdaq-100 对照池，衡量各信号触发后 5/10/20 日相对 QQQ 的表现，`entry_gate.py` 原样调用。结论见 [`docs/research/signal_study_2026-12-31.md`](research/signal_study_2026-12-31.md)：信号整体相对基线无可靠增量（285 个差值检验仅 10 个显著，低于随机预期 14 个）；entry_extension 拦截的多为后续继续上涨的动量股、entry_price_gap 拦截显著降低回撤（均为待前瞻验证的假设）；约 20% 放量信号来自四巫日。**未改任何阈值。**
 - [ ] **阶段 2（切模拟盘下单前）**：落地 `quant-trading-math` 第二步与可选波动率定仓开关：
   - 在 `review_equity_order` 中加入 `spread_bps` 盘口点差预警；
   - 在 `trade_log.jsonl` 复盘中加入 `implementation_shortfall` 滑点统计；
